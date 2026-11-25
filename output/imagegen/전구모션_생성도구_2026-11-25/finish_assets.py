@@ -61,13 +61,26 @@ def repair_directions():
 def export_one_gif(record):
     name=record['file'].replace('_모션시트_팀원기준_2026-11-25.png','')
     frames=read_frames(name)
-    atlas=Image.new('RGB',(448*8,640))
-    for i,f in enumerate(frames):atlas.paste(f.convert('RGB'),(448*i,0))
-    palette=atlas.quantize(colors=255,method=Image.Quantize.MEDIANCUT)
+    small=[np.array(f.resize((112,160),Image.Resampling.NEAREST)) for f in frames]
+    packed=[]
+    for ar in small:
+        rgb=ar[:,:,:3].astype('uint32')
+        packed.append((rgb[:,:,0]<<16)|(rgb[:,:,1]<<8)|rgb[:,:,2])
+    colors=np.unique(np.concatenate([code[ar[:,:,3]>0] for code,ar in zip(packed,small)]))
+    assert len(colors)<=255,(name,len(colors))
+    palette=np.zeros((256,3),dtype='uint8')
+    palette[:len(colors),0]=(colors>>16)&255
+    palette[:len(colors),1]=(colors>>8)&255
+    palette[:len(colors),2]=colors&255
     indexed=[]
-    for f in frames:
-        ind=f.convert('RGB').quantize(palette=palette,dither=Image.Dither.NONE)
-        ind.paste(255,mask=f.getchannel('A').point(lambda v:255 if v==0 else 0))
+    for code,ar in zip(packed,small):
+        mask=ar[:,:,3]>0
+        indices=np.zeros(code.shape,dtype='uint8')+255
+        indices[mask]=np.searchsorted(colors,code[mask]).astype('uint8')
+        ind=Image.fromarray(indices)
+        ind=ind.convert('P')
+        ind.putpalette(palette.flatten().tolist())
+        ind=ind.resize((448,640),Image.Resampling.NEAREST)
         ind.info['transparency']=255
         indexed.append(ind)
     dest=ROOT/(name+'_180ms_팀원기준_2026-11-25.gif')
@@ -85,7 +98,10 @@ def export_one_gif(record):
             assert set(rgba.getchannel('A').get_flattened_data())=={0,255}
             assert rgba.tobytes()==rgba.resize((112,160),Image.Resampling.NEAREST).resize((448,640),Image.Resampling.NEAREST).tobytes()
             assert rgba.getchannel('A').getbbox() is not None
-    return {'file':dest.name,'frames':8,'frame_ms':180,'loop_ms':1440,'transparent':True,'pixel_grid':'4x4'}
+            actual=np.array(rgba); expected=np.array(frames[i]);mask=expected[:,:,3]>0
+            assert np.array_equal(actual[:,:,3],mask.astype('uint8')*255),(name,i,'alpha')
+            assert np.array_equal(actual[:,:,:3][mask],expected[:,:,:3][mask]),(name,i,'RGB')
+    return {'file':dest.name,'frames':8,'frame_ms':180,'loop_ms':1440,'transparent':True,'pixel_grid':'4x4','opaque_rgb_unchanged':True,'palette_colors':len(colors)}
 
 def export_gifs(records):
     from concurrent.futures import ThreadPoolExecutor

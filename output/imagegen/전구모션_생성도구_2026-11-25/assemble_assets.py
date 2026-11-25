@@ -309,6 +309,9 @@ def rig_front(body,parts,motion,pixel,i):
     shadow(out,pixel,1-abs(min(yoff,0))/(60*q))
     positions={'handL':[27*q,123*q+yoff],'handR':[85*q,123*q+yoff],
                'footL':[40*q-spread,135*q+yoff],'footR':[73*q+spread,135*q+yoff]}
+    if motion=='앉았다일어나기':
+        positions['footL'][1]-=yoff
+        positions['footR'][1]-=yoff
     scales={k:1 for k in parts}; angles={k:0 for k in parts}
     if motion=='정면걷기':
         for k,sign in [('handL',1),('handR',-1)]:
