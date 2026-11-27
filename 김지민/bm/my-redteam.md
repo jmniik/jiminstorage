@@ -154,4 +154,5 @@
 | GitHub AXC_team5 (팀 캔버스 합본) | https://github.com/starlike2you/AXC_team5/blob/main/bm/canvas.md | 2026-11-27 |
 | GitHub AXC_team5 (팀 가치 제안) | https://github.com/starlike2you/AXC_team5/blob/main/bm/value.md | 2026-11-27 |
 | GitHub AXC_team5 (상품 구성 · 들락 참고 가격) | https://github.com/starlike2you/AXC_team5/blob/main/design/products.md | 2026-11-27 |
+| GitHub AXC_team5 (세계관 — 빛 조각별 광주 이야기) | https://github.com/starlike2you/AXC_team5/blob/main/brand/world-bible.md | 2026-11-27 |
 | GitHub AXC_team5 (고객 여정 — 당일치기 인물) | https://github.com/starlike2you/AXC_team5/blob/main/journey/journey.md | 2026-11-27 |
