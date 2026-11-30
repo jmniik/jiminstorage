@@ -29,7 +29,7 @@ body {
 small { color: var(--sub); font-weight: 400; }
 
 /* ===== Header band ===== */
-header { background: var(--navy); color: #fff; padding: 7mm 12mm 6mm; display: flex; align-items: center; gap: 6mm; }
+header { background: var(--navy); color: #fff; padding: 5.5mm 12mm 5mm; display: flex; align-items: center; gap: 6mm; }
 .bulb {
   width: 15mm; height: 15mm; border-radius: 50%; flex: none;
   background: radial-gradient(circle at 38% 35%, #fff8d6 0%, var(--bulb) 45%, #f2a900 100%);
@@ -48,9 +48,9 @@ header { background: var(--navy); color: #fff; padding: 7mm 12mm 6mm; display: f
 .legend i { width: 3.2mm; height: 3.2mm; border-radius: 50%; display: inline-block; }
 
 /* ===== Layout ===== */
-.wrap { flex: 1; padding: 6mm 12mm 0; display: flex; flex-direction: column; gap: 5mm; min-height: 0; }
-.panel { background: var(--card); border-radius: 4mm; padding: 4.5mm 5mm; box-shadow: 0 0.4mm 1.6mm rgba(29,34,48,.07); }
-h2 { font-family: "GM", sans-serif; font-weight: 700; font-size: 13pt; display: flex; align-items: center; gap: 2.2mm; margin-bottom: 3mm; }
+.wrap { flex: 1; padding: 5mm 12mm 0; display: flex; flex-direction: column; gap: 4mm; min-height: 0; }
+.panel { background: var(--card); border-radius: 4mm; padding: 3.8mm 4.6mm; box-shadow: 0 0.4mm 1.6mm rgba(29,34,48,.07); }
+h2 { font-family: "GM", sans-serif; font-weight: 700; font-size: 13pt; display: flex; align-items: center; gap: 2.2mm; margin-bottom: 2.2mm; }
 h2 .n { width: 7mm; height: 7mm; border-radius: 50%; background: var(--navy); color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 10pt; }
 h2 small { font-family: "NanumBarunGothic", sans-serif; font-size: 9.5pt; margin-left: auto; }
 
@@ -64,9 +64,9 @@ h2 small { font-family: "NanumBarunGothic", sans-serif; font-size: 9.5pt; margin
 .top { display: grid; grid-template-columns: 1.65fr 1fr; gap: 5mm; }
 .goal { background: var(--red-bg); border: 1.5px solid var(--red-ln); }
 .head { display: flex; gap: 2mm; align-items: center; font-size: 9.5pt; color: var(--sub); margin-bottom: 1.8mm; }
-.goal .big { font-family: "GM", sans-serif; font-weight: 700; font-size: 15.5pt; line-height: 1.35; color: var(--red); }
+.goal .big { font-family: "GM", sans-serif; font-weight: 700; font-size: 14.5pt; line-height: 1.35; color: var(--red); }
 .goal .vp { margin-top: 2.2mm; font-size: 10.2pt; }
-.flow { display: flex; align-items: center; gap: 2mm; margin-top: 2.6mm; }
+.flow { display: flex; align-items: center; gap: 2mm; margin-top: 2mm; }
 .flow .st { background: var(--navy); color: #fff; border-radius: 10mm; padding: 1mm 3.6mm; font-size: 10pt; font-weight: 700; }
 .flow .st b { color: var(--bulb); margin-right: 1mm; }
 .flow .ar { color: var(--mute); font-weight: 700; }
@@ -78,11 +78,11 @@ h2 small { font-family: "NanumBarunGothic", sans-serif; font-size: 9.5pt; margin
 .bars-l { display: flex; flex-wrap: wrap; gap: 0 3mm; font-size: 8.8pt; color: var(--sub); margin-top: 1mm; }
 
 /* ===== Main grid ===== */
-main { flex: 1; display: grid; grid-template-columns: 1.6fr 1fr 1.05fr; gap: 5mm; min-height: 0; }
-.col { display: flex; flex-direction: column; gap: 5mm; min-height: 0; }
+main { flex: 1; display: grid; grid-template-columns: 1.6fr 1fr 1.05fr; gap: 4mm; min-height: 0; }
+.col { display: flex; flex-direction: column; gap: 4mm; min-height: 0; }
 
-.feats { display: grid; grid-template-columns: 1fr 1fr; gap: 2.6mm; }
-.f { border-radius: 3mm; padding: 2.6mm 3.2mm; border: 1.3px solid #ebe8e1; background: #fff; }
+.feats { display: grid; grid-template-columns: 1fr 1fr; gap: 2.2mm; }
+.f { border-radius: 3mm; padding: 2mm 3mm; border: 1.3px solid #ebe8e1; background: #fff; }
 .f.fg { background: var(--green-bg); border-color: var(--green-ln); }
 .f.fb { background: var(--blue-bg); border-color: var(--blue-ln); }
 .f.fr { background: var(--red-bg); border-color: var(--red-ln); }
@@ -94,11 +94,11 @@ main { flex: 1; display: grid; grid-template-columns: 1.6fr 1fr 1.05fr; gap: 5mm
 .wide { grid-column: span 2; }
 
 ul.rows { list-style: none; }
-ul.rows li { display: grid; grid-template-columns: 11mm 1fr; align-items: start; gap: 1.5mm; padding: 1.5mm 0; border-bottom: 1px solid #f0eee9; font-size: 10.2pt; }
+ul.rows li { display: grid; grid-template-columns: 11mm 1fr; align-items: start; gap: 1.5mm; padding: 1mm 0; border-bottom: 1px solid #f0eee9; font-size: 10pt; }
 ul.rows li:last-child { border-bottom: 0; }
 ul.rows li .pill { text-align: center; margin-top: 0.4mm; }
 
-.dl > div { display: grid; grid-template-columns: 9mm 1fr; gap: 1.5mm; padding: 1.35mm 0; border-bottom: 1px solid #f0eee9; font-size: 10.1pt; }
+.dl > div { display: grid; grid-template-columns: 9mm 1fr; gap: 1.5mm; padding: 0.9mm 0; border-bottom: 1px solid #f0eee9; font-size: 10pt; }
 .dl > div:last-child { border-bottom: 0; }
 .dl .k { font-family: "GM", sans-serif; font-weight: 700; font-size: 9pt; color: var(--mute); padding-top: 0.5mm; }
 .done-note { margin-top: 2mm; font-size: 9pt; color: var(--sub); }
@@ -118,7 +118,7 @@ ol.chk li span { color: var(--ink); font-weight: 400; }
 .mgrid div.top3 { background: var(--blue); color: #fff; font-weight: 700; }
 .mgrid div.top3 b { color: #cfe0ff; }
 
-footer { padding: 3mm 12mm 5mm; font-size: 8.4pt; color: var(--sub); display: flex; gap: 5mm; flex-wrap: wrap; align-items: baseline; }
+footer { padding: 2.5mm 12mm 4mm; font-size: 8.4pt; color: var(--sub); display: flex; gap: 5mm; flex-wrap: wrap; align-items: baseline; }
 footer .lbl { font-family: "GM", sans-serif; font-weight: 700; color: var(--ink); font-size: 9pt; }
 </style>
 </head>
@@ -250,12 +250,12 @@ footer .lbl { font-family: "GM", sans-serif; font-weight: 700; color: var(--ink)
       <section class="panel blue">
         <h2><span class="n">!</span>결정 뒤 맞지 않는 곳</h2>
         <ol class="chk">
-          <li>완료 기준 없는 기능 <span>F3 · F4 · F6 · F8 · F11</span></li>
-          <li>상품은 ‘사이트 안내’인데 D5 알림 받기 있음 <span>→ M8</span></li>
-          <li>D1 코스 1개 ↔ D8 · D9 코스 2개 <span>→ M9</span></li>
-          <li>F5 일행별 코스 ↔ 사용자 인원 미정 <span>→ M1</span></li>
-          <li>F4 QR 안내 ↔ F8 QR 인증 안 만듦 <span>→ M7</span></li>
-          <li>D7 쇼츠 ↔ 캐릭터 이름 미정 <span>→ M2</span></li>
+          <li><div>완료 기준 없는 기능 <span>F3 · F4 · F6 · F8 · F11</span></div></li>
+          <li><div>상품은 ‘사이트 안내’인데 D5 알림 받기 있음 <span>→ M8</span></div></li>
+          <li><div>D1 코스 1개 ↔ D8 · D9 코스 2개 <span>→ M9</span></div></li>
+          <li><div>F5 일행별 코스 ↔ 사용자 인원 미정 <span>→ M1</span></div></li>
+          <li><div>F4 QR 안내 ↔ F8 QR 인증 안 만듦 <span>→ M7</span></div></li>
+          <li><div>D7 쇼츠 ↔ 캐릭터 이름 미정 <span>→ M2</span></div></li>
         </ol>
       </section>
 
