@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>팀 스펙 한 장 요약 — 다시 켜지는 하루 (5팀)</title>
+<style>
+@page { size: A3 landscape; margin: 0; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --red: #d32f2f; --red-bg: #fdecea;
+  --green: #2e7d32; --green-bg: #e8f5e9;
+  --blue: #1565c0; --blue-bg: #e3f2fd;
+  --ink: #222; --sub: #666; --line: #ddd;
+}
+html, body { width: 420mm; height: 297mm; }
+body {
+  font-family: "Malgun Gothic", "맑은 고딕", "Apple SD Gothic Neo", sans-serif;
+  color: var(--ink); font-size: 10.2pt; line-height: 1.38;
+  padding: 9mm 11mm 7mm; display: flex; flex-direction: column; gap: 4mm;
+  -webkit-print-color-adjust: exact; print-color-adjust: exact;
+}
+.r { color: var(--red); font-weight: 700; }
+.g { color: var(--green); font-weight: 700; }
+.b { color: var(--blue); font-weight: 700; }
+
+/* header */
+header { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 3px solid var(--ink); padding-bottom: 3mm; }
+h1 { font-size: 22pt; letter-spacing: -0.5px; }
+h1 small { font-size: 11pt; color: var(--sub); font-weight: 400; margin-left: 3mm; }
+.legend { display: flex; gap: 3mm; font-size: 10pt; }
+.legend span { padding: 1.2mm 3mm; border-radius: 2mm; font-weight: 700; }
+.lg-r { background: var(--red-bg); color: var(--red); border: 1.5px solid var(--red); }
+.lg-g { background: var(--green-bg); color: var(--green); border: 1.5px solid var(--green); }
+.lg-b { background: var(--blue-bg); color: var(--blue); border: 1.5px solid var(--blue); }
+
+/* goal band */
+.goal { display: grid; grid-template-columns: 1.5fr 1fr; gap: 4mm; }
+.goal > div { border: 2px solid var(--red); background: var(--red-bg); border-radius: 3mm; padding: 3mm 4mm; }
+.goal .user { border-color: var(--line); background: #fafafa; }
+.label { font-size: 9pt; font-weight: 700; color: var(--sub); letter-spacing: 0.5px; margin-bottom: 1mm; }
+.goal p.big { font-size: 13pt; font-weight: 700; }
+
+/* columns */
+main { flex: 1; display: grid; grid-template-columns: 1.55fr 1fr 1.05fr; gap: 5mm; min-height: 0; }
+section h2 { font-size: 12.5pt; border-left: 5px solid var(--ink); padding-left: 2mm; margin-bottom: 2mm; }
+section h2 small { font-size: 9pt; color: var(--sub); font-weight: 400; margin-left: 1.5mm; }
+.col { display: flex; flex-direction: column; gap: 4mm; min-height: 0; }
+
+/* feature cards */
+.feats { display: grid; grid-template-columns: 1fr 1fr; gap: 2mm; }
+.card { border: 1px solid var(--line); border-left: 5px solid #aaa; border-radius: 1.5mm; padding: 1.8mm 2.5mm; background: #fff; }
+.card.cg { border-left-color: var(--green); background: var(--green-bg); }
+.card.cb { border-left-color: var(--blue); background: var(--blue-bg); }
+.card.cr { border-left-color: var(--red); }
+.card .t { font-weight: 700; font-size: 10.6pt; }
+.card .id { display: inline-block; min-width: 7mm; color: var(--sub); }
+.card .d { font-size: 9.4pt; }
+.card .no { font-size: 8.6pt; color: var(--sub); margin-top: 0.6mm; }
+.card .who { font-size: 8.4pt; color: var(--sub); }
+
+/* lists */
+ul.rows { list-style: none; }
+ul.rows li { padding: 1.1mm 0; border-bottom: 1px dashed var(--line); font-size: 9.6pt; }
+ul.rows li:last-child { border-bottom: 0; }
+.tag { display: inline-block; font-size: 8pt; font-weight: 700; padding: 0 1.5mm; border-radius: 1mm; margin-right: 1mm; vertical-align: 1px; }
+.tg { background: var(--green); color: #fff; }
+.tb { background: var(--blue); color: #fff; }
+.tr { background: var(--red); color: #fff; }
+
+/* done criteria */
+.dlist { display: grid; grid-template-columns: 1fr; gap: 0; }
+.dlist div { display: grid; grid-template-columns: 9mm 1fr; font-size: 9.5pt; padding: 0.9mm 0; border-bottom: 1px dashed var(--line); }
+.dlist div b { color: var(--sub); }
+
+/* open items */
+.mgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 3mm; }
+.mgrid div { font-size: 8.9pt; padding: 0.7mm 0; border-bottom: 1px dashed #c9dcf0; color: var(--blue); }
+.mgrid div b { display: inline-block; min-width: 8mm; }
+.mgrid div.top { font-weight: 700; }
+
+.box-b { border: 2px solid var(--blue); background: var(--blue-bg); border-radius: 3mm; padding: 2.5mm 3.5mm; }
+.box-b h2 { border-left-color: var(--blue); color: var(--blue); }
+.box-r h2 { border-left-color: var(--red); color: var(--red); }
+
+footer { border-top: 1px solid var(--line); padding-top: 1.8mm; font-size: 8pt; color: var(--sub); display: flex; gap: 6mm; flex-wrap: wrap; }
+footer b { color: var(--ink); }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>「다시 켜지는 하루」 기획전 홈페이지 — 팀 스펙 한 장<small>5팀 · spec/spec.md (커밋 653e074) 기준 · 2026-11-30</small></h1>
+  <div class="legend">
+    <span class="lg-r">■ 빨강 = 중요</span>
+    <span class="lg-g">■ 초록 = 팀 협의로 수정</span>
+    <span class="lg-b">■ 파랑 = 추가 작성 필요</span>
+  </div>
+</header>
+
+<div class="goal">
+  <div>
+    <div class="label">① 목표 <span class="g">· 4명 공통만 남김 (팀 결정)</span></div>
+    <p class="big r">광주에 짧게 온 여행객이 ACC 주변을 헤매지 않고 따라 걸으며 보고 · 먹고 · 쉬는 하루를 보내게 한다.</p>
+    <p style="font-size:9.6pt;margin-top:1mm">가치 제안: “헤매지 않고 따라 걷기만 해도, 광주에서 보고 먹고 쉬는 하루가 완성돼요” <span style="color:var(--sub)">(bm/value.md)</span></p>
+  </div>
+  <div class="user">
+    <div class="label">② 사용자 <span class="g">· 4명 공통만 남김 (팀 결정)</span></div>
+    <p class="big">광주에 짧게 놀러 온 외부 여행객, 쉬면서 구경하고 싶은 사람</p>
+    <p style="font-size:9.6pt;margin-top:1mm"><span class="b">여행 인원(혼자 / 2명 이상) 미정 → M1</span> · 참고: 리뷰 가족 13 · 친구 6 · 연인 1 · 단체 3 · 혼자 3건</p>
+  </div>
+</div>
+
+<main>
+  <!-- 기능 -->
+  <div class="col">
+    <section>
+      <h2>③ 기능 F1–F11 <small>카드 왼쪽 띠 색 = 상태</small></h2>
+      <div class="feats">
+        <div class="card cr"><div class="t r"><span class="id">F1</span>하루 코스 (빛 조각 3개)</div>
+          <div class="d"><b>B 보고 → R 먹고 → G 걷고</b>, ACC에서 걸어서 닿는 곳 연결</div>
+          <div class="no">근거: 보기 61 · 먹기 35 · 쉬기 54 / 265건 · 안 만듦: 사용자가 코스 짜기, 시각표</div>
+          <div class="who">4명 공통</div></div>
+
+        <div class="card cg"><div class="t"><span class="id">F2</span>장소 사이 길 안내</div>
+          <div class="d g">장소마다 네이버 · 카카오 지도 버튼, 분 숫자 표시 안 함</div>
+          <div class="no">안 만듦: 내 위치 · 실시간 길찾기 · 걷는 분 숫자</div>
+          <div class="who">결정: 조정민 안</div></div>
+
+        <div class="card cg"><div class="t"><span class="id">F3</span>쉬운 설명</div>
+          <div class="d g">전시 · 장소 쉬운 말 설명을 가기 전에 읽게. B 장소 필수</div>
+          <div class="no">ACC 전시 · 옛 전남도청 · 전일빌딩245 · 하늘마당 · 충장로 골목 · 안 만듦: 해설 예약 · 음성 · AI 챗봇</div>
+          <div class="who">결정: 김지민 + 조정민 합침</div></div>
+
+        <div class="card cg"><div class="t"><span class="id">F4</span>바로 참여 · 대기 안내</div>
+          <div class="d g">QR 안내 — 현장 QR 바로 참여 방법을 사이트에 안내</div>
+          <div class="no">안 만듦: 예매 · 표 발급 · 실시간 대기 인원 · <span class="b">QR 위치 미정 M7</span></div>
+          <div class="who">결정: 이번 결정 (QR 아이디어 김민솔)</div></div>
+
+        <div class="card cg"><div class="t"><span class="id">F5</span>일행별 코스</div>
+          <div class="d g">친구 · 연인 코스 / 가족 코스 따로</div>
+          <div class="no">근거: 매워서 아이가 먹기 힘듦 #103 · 다리 아픔 #273</div>
+          <div class="who">결정: 김주연 안</div></div>
+
+        <div class="card cg"><div class="t"><span class="id">F6</span>협업 가게 소개</div>
+          <div class="d g">사이트 안내 — 협업 가게를 사이트에서 안내</div>
+          <div class="no">안 만듦: 예약 · 주문 · 결제 · <span class="b">가게 이름 미정 M3</span></div>
+          <div class="who">결정: 이번 결정</div></div>
+
+        <div class="card cb"><div class="t b"><span class="id">F7</span>협업 문의하기 (가게 · 기관용)</div>
+          <div class="d b">미정 — 만들지 · 받는 곳 · 답하는 사람 → M4</div>
+          <div class="no">근거 0건 · 원안 김지민</div></div>
+
+        <div class="card cg"><div class="t"><span class="id">F8</span>빛 조각 모으기 (온라인)</div>
+          <div class="d g">B · R · G 볼 때마다 흰 전구에 조각 채움 → 다 모이면 노란색</div>
+          <div class="no"><span class="r">근거 0건 (상상)</span> · 안 만듦: 현장 도장 · QR 인증 · 회원가입 · 순위</div>
+          <div class="who">결정: 김지민 안</div></div>
+
+        <div class="card cg"><div class="t"><span class="id">F9</span>상품 소개</div>
+          <div class="d g">굿즈 · 피크닉 키트 사이트 안내</div>
+          <div class="no"><span class="r">결제 · 장바구니 · 배송 없음 (4명 공통)</span> · 근거 0건</div>
+          <div class="who">결정: 이번 결정</div></div>
+
+        <div class="card cg"><div class="t"><span class="id">F10</span>캐릭터 쇼츠</div>
+          <div class="d g">있음 — 캐릭터가 나오는 쇼츠</div>
+          <div class="no"><span class="b">유저 스토리 · 근거 적지 않음</span> · <span class="b">캐릭터 이름 미정 M2</span></div>
+          <div class="who">결정: 김민솔 안</div></div>
+
+        <div class="card cb" style="grid-column: span 2"><div class="t b"><span class="id">F11</span>여는 시간 · 마감 · 막차</div>
+          <div class="d b">아직 안 정함 — 김주연 안 (여는 시간 · 마감) / 김지민 안 (노을 · 막차 · 마감) → M5</div>
+          <div class="no">근거: 6시 마감 #250 · 노을 #12 각 1건</div></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- 제약 + 완료 -->
+  <div class="col">
+    <section class="box-r">
+      <h2>④ 제약</h2>
+      <ul class="rows">
+        <li><span class="tag tr">중요</span><span class="r">5·18 장소는 사실만</span> — 옛 전남도청 · 전일빌딩245에 캐릭터 · 상품 · 말풍선 · 게임 연출 없음</li>
+        <li><span class="tag tr">중요</span><span class="r">2026-12-22까지 끝냄</span></li>
+        <li><span class="tag tr">중요</span><span class="r">지원금 받을 수 없음</span> (광주관광공사 · 동구청 확인, 11-27)</li>
+        <li><span class="tag tg">결정</span><span class="g">범위: 온라인 먼저 → 오프라인</span> · <span class="b">넘어가는 기준 미정 M6</span></li>
+        <li><span class="tag tg">결정</span><span class="g">확정 안 된 것은 화면에 안 씀</span> — 가게 빈칸(“맛집 1”), 가격 “가격 미정” (조정민 답)</li>
+        <li><span class="tag tg">결정</span>기존 게임 캐릭터 · 화면을 따라 하지 않음</li>
+        <li><span class="tag tb">추후</span><span class="b">옛 ‘오늘의 충동’ 기준 문서 4개 고침</span> → M18</li>
+        <li><span class="tag tb">추후</span><span class="b">휴대폰에서도 보임</span> (사이트 변경 중) → M19</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>⑤ 완료 기준 <small class="r">9개 모두 ‘예’면 완료</small></h2>
+      <div class="dlist">
+        <div><b>D1</b><span>홈페이지에 빛 조각 3개 코스가 있는가? <small style="color:var(--sub)">김민솔</small></span></div>
+        <div><b>D2</b><span class="g">코스 장소마다 네이버 · 카카오 지도 버튼 → 그 장소 검색 결과가 열리는가? <small>(“장소 6곳” → “코스 장소마다”로 고침)</small></span></div>
+        <div><b>D3</b><span class="b">가게 이름 — 미정 (M3)</span></div>
+        <div><b>D4</b><span>굿즈 2개에 ‘예상 가격’ 표시가 붙어 있는가?</span></div>
+        <div><b>D5</b><span>‘알림 받기’ 누르면 신청이 팀에 기록되는가? <span class="b">(모으는 곳 미정 M8)</span></span></div>
+        <div><b>D6</b><span class="r">화면에 결제 · 장바구니 버튼이 없는가?</span></div>
+        <div><b>D7</b><span>캐릭터가 나오는 쇼츠가 있는가?</span></div>
+        <div><b>D8</b><span>친구 · 연인 코스와 가족 코스가 따로 있는가?</span></div>
+        <div><b>D9</b><span>가족 코스에 아이가 먹을 곳 · 앉아 쉬는 곳이 각 1곳 이상? (#103 #273)</span></div>
+      </div>
+      <p style="font-size:8.8pt;color:var(--sub);margin-top:1mm">D4–D6 김지민 · D8–D9 김주연 · D7 김민솔 · 5·18 장소는 완료 기준 없음(제약에만)</p>
+    </section>
+  </div>
+
+  <!-- 팀이 볼 것 -->
+  <div class="col">
+    <section class="box-b">
+      <h2>결정 뒤 맞지 않는 곳 — 팀이 한 번 더 볼 것</h2>
+      <ul class="rows">
+        <li class="b">1. 완료 기준 없는 기능: F3 · F4 · F6 · F8 · F11</li>
+        <li class="b">2. 상품은 ‘사이트 안내’인데 D5 알림 받기 기준 있음 → M8</li>
+        <li class="b">3. D1 코스 1개 ↔ D8 · D9 코스 2개 → M9</li>
+        <li class="b">4. F5 일행별 코스 ↔ 사용자 인원 미정 → M1</li>
+        <li class="b">5. F4 QR 안내 ↔ F8 QR 인증 안 만듦 (다른 QR) → M7</li>
+        <li class="b">6. D7 쇼츠 ↔ 캐릭터 이름 미정 → M2</li>
+      </ul>
+    </section>
+
+    <section class="box-b" style="flex:1">
+      <h2>⑥ 아직 정하지 않은 것 M1–M20 <small>굵게 = 먼저</small></h2>
+      <div class="mgrid">
+        <div class="top"><b>M1</b>사용자 여행 인원</div>
+        <div class="top"><b>M2</b>캐릭터 이름 · 모양</div>
+        <div class="top"><b>M3</b>가게 이름(D3) · 협업 가게</div>
+        <div><b>M4</b>협업 문의하기(F7)</div>
+        <div><b>M5</b>여는 시간 · 마감 · 막차(F11)</div>
+        <div><b>M6</b>오프라인 넘어가는 기준</div>
+        <div><b>M7</b>QR 방식 · 위치(F4)</div>
+        <div><b>M8</b>알림 신청 받는 곳 · 개인정보</div>
+        <div><b>M9</b>코스 개수 (1개 / 2개)</div>
+        <div><b>M10</b>코스에 넣을 실제 장소</div>
+        <div><b>M11</b>마지막 장소 (전구 켜지는 곳)</div>
+        <div><b>M12</b>팀 역할 · 담당 · 일정</div>
+        <div><b>M13</b>판매처 · 상품 · 수수료</div>
+        <div><b>M14</b>사이트 주소 · 공개 · 도구 · 운영비</div>
+        <div><b>M15</b>전시 설명 원문 · 장소 사진</div>
+        <div><b>M16</b>하늘마당 개방 · 이용 조건</div>
+        <div><b>M17</b>ACC 이름 · 장소 사용 허락</div>
+        <div><b>M18</b>옛 기준 문서 고치는 때</div>
+        <div><b>M19</b>휴대폰 기준 화면 크기</div>
+        <div><b>M20</b>페인포인트 TOP 1 문장</div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<footer>
+  <b>출처</b>
+  <span>GitHub · 팀 스펙 합본 spec/spec.md — https://github.com/starlike2you/AXC_team5/blob/main/spec/spec.md (확인 2026-11-30)</span>
+  <span>GitHub · 팀 가치 제안 bm/value.md — https://github.com/starlike2you/AXC_team5/blob/main/bm/value.md (spec.md 인용, 확인 2026-11-30)</span>
+</footer>
+
+</body>
+</html>
