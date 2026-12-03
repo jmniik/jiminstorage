@@ -4,8 +4,26 @@
     {
       "name": "bulb-site",
       "runtimeExecutable": "python",
-      "runtimeArgs": ["-m", "http.server", "8765", "--directory", "design/bulb-site"],
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8765",
+        "--directory",
+        "design/bulb-site"
+      ],
       "port": 8765
+    },
+    {
+      "name": "relight-v2",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8766",
+        "--directory",
+        "design/relight-v2"
+      ],
+      "port": 8766
     }
   ]
 }
