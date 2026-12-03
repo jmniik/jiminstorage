@@ -1,0 +1,6 @@
+# 배포에 넣는 것: index.html · img 폴더 · 이 목록 파일만
+# 나머지(my-mvp.md · v0 · v1 등)는 모두 뺀다
+/*
+!/index.html
+!/img
+!/.vercelignore
