@@ -76,14 +76,14 @@ ul{margin:1mm 0 3mm;padding-left:6mm}li{margin:1mm 0}
 <tr><th style="width:22%">항목</th><th>내용</th></tr>
 <tr><td>기획전</td><td>「다시 켜지는 하루 — 빛의 숲에서 빛 조각 모으기」</td></tr>
 <tr><td>캐릭터</td><td>리온 (re-ON) · <span class="chip cW">흰 전구</span> 소심 · 말줄임표 → <span class="chip cY">노란 전구</span> 활기 · 느낌표 · 해요체</td></tr>
-<tr><td>빛 조각 3개</td><td><span class="chip cB">B 보고</span> → <span class="chip cR">R 먹고</span> → <span class="chip cG">G 걷고</span></td></tr>
+<tr><td>빛 조각 3개</td><td><span class="chip cR">R 보고</span> → <span class="chip cG">G 먹고</span> → <span class="chip cB">B 걷고</span></td></tr>
 <tr><td>타겟</td><td>2인 이상 여행객 (spec F5)</td></tr>
 <tr><td>5·18 장소</td><td>리온이 조용히, 사실만 말함 · 말장난 없음</td></tr>
 </table>
 <h3>MVP 홈페이지에 있는 것 (mvp.md)</h3>
 <table>
 <tr><th style="width:5%">#</th><th>기능</th></tr>
-<tr><td>1</td><td>추천 코스 4개 — 기본(3곳) · 짧은(3곳) · 긴(6곳) · 랜덤(B·R·G 한 곳씩)</td></tr>
+<tr><td>1</td><td>추천 코스 4개 — 기본(3곳) · 짧은(3곳) · 긴(6곳) · 랜덤(R·G·B 한 곳씩)</td></tr>
 <tr><td>2</td><td>나만의 코스 — 단계마다 여러 곳 고르기</td></tr>
 <tr><td>3~4</td><td>장소 한 줄 설명 · 네이버 / 카카오 지도 버튼 · 코스 전체 걷기 길찾기</td></tr>
 <tr><td>5</td><td>스탬프 표 — 다녀온 곳 눌러 도장, 이 기기에만 저장 <span class="muted">(mvp.md에도 "팀 확인 필요")</span></td></tr>
@@ -96,7 +96,7 @@ ul{margin:1mm 0 3mm;padding-left:6mm}li{margin:1mm 0}
 <h2>리온이 고객 단계마다 하는 일</h2>
 <table>
 <tr><th style="width:20%">고객이 하는 일</th><th style="width:42%">리온이 하는 일</th><th>고객한테 왜 필요해?</th></tr>
-<tr><td>B·R·G에서 장소 고르기</td><td>조각 색 = 단계 색. 고르면 그 조각이 채워짐</td><td>지금 어느 단계를 짜는지 바로 보임</td></tr>
+<tr><td>R·G·B에서 장소 고르기</td><td>조각 색 = 단계 색. 고르면 그 조각이 채워짐</td><td>지금 어느 단계를 짜는지 바로 보임</td></tr>
 <tr><td>한 단계를 빼먹음</td><td>그 조각이 빈 채로 남고, 리온: "먹고 조각을 담으면 더 밝아져요!"</td><td>빠뜨린 단계를 알려 주는 체크 기능</td></tr>
 <tr><td>1개 이상 고름</td><td>1개부터 노랗게 다시 켜짐. 고른 <b>색 가짓수</b>만큼 빛 번짐이 커짐 (같은 색 여러 곳 = 1개) <span class="muted">→ 06장</span></td><td>코스 짜기가 끝났다는 표시</td></tr>
 <tr><td>장소 설명 읽기</td><td>한 줄 설명을 리온 말투로. 5·18 장소는 조용히 사실만</td><td>설명 글에 통일된 목소리가 생김</td></tr>
@@ -133,8 +133,8 @@ ul{margin:1mm 0 3mm;padding-left:6mm}li{margin:1mm 0}
 <h3>① 장면 속 장소 ≠ 코스 데이터 → 수정안에서 맞춤</h3>
 <table>
 <tr><th style="width:12%">단계</th><th style="width:30%">원본 장면 속 조각</th><th>코스 데이터 = 수정안 장면</th></tr>
-<tr><td><span class="chip cR">R</span></td><td>충장로 · 동명동</td><td><b>동명동 음식점 · 동명동 카페</b> 건물 2개. 지금 가게는 라그로쏘 1곳 <span class="muted">— 팀 결정: 구시청 · 충장로 빼고 동명동만</span></td></tr>
-<tr><td><span class="chip cG">G</span></td><td>하늘마당 · 충장로 골목</td><td>하늘마당 · 5·18민주광장 · ACC 아시아문화광장</td></tr>
+<tr><td><span class="chip cG">G</span></td><td>충장로 · 동명동</td><td><b>동명동 음식점 · 동명동 카페</b> 건물 2개. 지금 가게는 라그로쏘 1곳 <span class="muted">— 팀 결정: 구시청 · 충장로 빼고 동명동만</span></td></tr>
+<tr><td><span class="chip cB">B</span></td><td>하늘마당 · 충장로 골목</td><td>하늘마당 · 5·18민주광장 · ACC 아시아문화광장</td></tr>
 </table>
 <p class="muted">코스 데이터 쪽으로 맞춤 (길찾기 · 지도 버튼이 코스 데이터를 씀) → 07장</p>
 <h3>② 팀 확인 필요</h3>
@@ -164,7 +164,7 @@ ul{margin:1mm 0 3mm;padding-left:6mm}li{margin:1mm 0}
 <div style="display:grid;grid-template-columns:1fr 1.1fr 1.4fr;gap:4mm">
 <div class="box">
 <h3 style="margin-top:0">순서</h3>
-<p style="margin:0">고른 단계만 <span class="B"><b>B</b></span> → <span class="R"><b>R</b></span> → <span class="G"><b>G</b></span> 순서로 잇는다.<br>예) B·G 고름 → 보고 → 걷고</p>
+<p style="margin:0">고른 단계만 <span class="R"><b>R</b></span> → <span class="G"><b>G</b></span> → <span class="B"><b>B</b></span> 순서로 잇는다.<br>예) R·B 고름 → 보고 → 걷고</p>
 </div>
 <div class="box">
 <h3 style="margin-top:0">고객이 얻는 것</h3>

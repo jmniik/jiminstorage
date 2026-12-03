@@ -290,7 +290,7 @@ dialog{position:fixed}
 .cast.lv3{grid-template-columns:repeat(4,1fr);max-width:640px;margin-left:auto;margin-right:auto;gap:28px}
 .cast.lv3 div{margin:10px}
 .rlist{display:grid;gap:10px;margin-top:10px}
-.rcard{border:4px solid #0a0a18;background:#fff;box-shadow:0 4px 0 #0a0a18}.rcard.on{box-shadow:inset 0 0 0 4px #ff4a4a,0 4px 0 #0a0a18}
+.rcard{border:4px solid #0a0a18;background:#fff;box-shadow:0 4px 0 #0a0a18}.rcard.on{box-shadow:inset 0 0 0 4px #56e04a,0 4px 0 #0a0a18}
 .rcard summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;padding:12px 14px;min-height:52px}.rcard summary::-webkit-details-marker{display:none}
 .rcard summary::before{content:'▶';font-size:12px}.rcard[open] summary::before{content:'▼'}
 .rcard summary b{font-size:1.05em}.rcard summary span{color:#5f5547;font-size:.9em}.rcard summary em{margin-left:auto;font-style:normal;font-weight:900;color:#c62828}
@@ -329,9 +329,9 @@ const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 /* ===== 글: 여기만 고치면 됨. 리온은 흰 전구 → (조각 1개부터) 노란 전구. 빛 번짐 크기 = 담은 색 가짓수 (같은 색 여러 곳은 1개) ===== */
 const SCENES=[
  {spr:'white',c:'#f4f3ff',t:'빛을 잃은 하루',p:'바쁘게 살다 나를 돌보지 못한 전구가 빛을 잃었어요.\n다시 켜지려고 빛고을 광주로 빛 조각을 찾으러 가요.\n가고 싶은 곳의 빛 조각을 골라 같이 코스를 만들어 주세요.'},
- {spr:'white',c:'#3aa5ff',t:'보고, 파란 빛 조각',p:'ACC 문화창조원, 옛 전남도청 전시관, 전일빌딩245.\n가고 싶은 곳의 빛 조각을 눌러 코스에 담아요.'},
- {spr:'white',c:'#ff4a4a',t:'먹고, 빨간 빛 조각',p:'동명동 음식점과 카페.\n건물을 누르면 우리가 고른 가게들이 나와요.'},
- {spr:'white',c:'#56e04a',t:'걷고, 초록 빛 조각',p:'하늘마당과 광장을 천천히 걸어요.\n조각 하나만 담아도 켜지고, 색이 늘수록 더 밝아져요.'},
+ {spr:'white',c:'#ff4a4a',t:'보고, 빨간 빛 조각',p:'ACC 문화창조원, 옛 전남도청 전시관, 전일빌딩245.\n가고 싶은 곳의 빛 조각을 눌러 코스에 담아요.'},
+ {spr:'white',c:'#56e04a',t:'먹고, 초록 빛 조각',p:'동명동 음식점과 카페.\n건물을 누르면 우리가 고른 가게들이 나와요.'},
+ {spr:'white',c:'#3aa5ff',t:'걷고, 파란 빛 조각',p:'하늘마당과 광장을 천천히 걸어요.\n조각 하나만 담아도 켜지고, 색이 늘수록 더 밝아져요.'},
  {spr:'white',c:'#ffc53a',t:'다시 켜지는 곳',p:''},
 ];
 const nUrl=q=>'https://map.naver.com/p/search/'+encodeURIComponent(q),kPlace=id=>'https://place.map.kakao.com/'+id;
@@ -351,7 +351,7 @@ const WIN={
  shop:{h:'굿즈샵',html:()=>`<div class="goods">${['하늘마당 피크닉 키트 (가칭)','빛 조각 전구 말랑이 (가칭)','쉼 텀블러 (가칭)','전구 캐릭터 키링','전구 캐릭터 인형','상품 준비 중'].map(n=>`<div><div class="ph">상품 사진 자리</div><b>${n}</b>${todo('가격 미정')}</div>`).join('')}</div>`},
  course:{h:'코스 고르기',html:()=>courseHTML()},
  src:{h:'출처',html:()=>`<table><tr><th>사이트</th><th>주소</th><th>확인한 날짜</th></tr>
- <tr><td>GitHub AXC_team5 readme.md (리온 · 빛 조각 RGB · B 보고 → R 먹고 → G 걷고)</td><td>https://github.com/starlike2you/AXC_team5/blob/main/readme.md</td><td>2026-12-03</td></tr>
+ <tr><td>GitHub AXC_team5 readme.md (리온 · 빛 조각 RGB)</td><td>https://github.com/starlike2you/AXC_team5/blob/main/readme.md</td><td>2026-12-03</td></tr>
  <tr><td>GitHub AXC_team5 조정민/26.12.03/mvp/places.csv (코스 장소 9곳 · 설명 · 카카오/네이버 좌표)</td><td>https://github.com/starlike2you/AXC_team5/blob/main/조정민/26.12.03/mvp/places.csv</td><td>2026-12-03</td></tr>
  <tr><td>GitHub AXC_team5 spec/spec.md (F1 · F2 · F5 · F8)</td><td>https://github.com/starlike2you/AXC_team5/blob/main/spec/spec.md</td><td>2026-12-03</td></tr>
  <tr><td>GitHub AXC_team5 brand/world-bible.md (이야기 · 하늘마당)</td><td>https://github.com/starlike2you/AXC_team5/blob/main/brand/world-bible.md</td><td>2026-11-25</td></tr>
@@ -369,7 +369,7 @@ const PL={
  g:[{id:'g1',name:'ACC 하늘마당',area:'국립아시아문화전당',q:'국립아시아문화전당 하늘마당',note:'하늘마당 개방 기간은 가기 전에 확인해 주세요.',d:'ACC 지붕 위 잔디 언덕. 돗자리 깔고 쉬거나 노을을 봐요.',kid:24727634,kx:482115,ky:459023,mx:14128835.68,my:4184124.99},
     {id:'g2',name:'5·18민주광장',area:'옛 전남도청 앞',q:'5.18민주광장',mem:1,d:'분수와 시계탑이 있는 광장. 금남로를 따라 걸어요.',kid:25022571,kx:481730,ky:458652,mx:14128647.69,my:4183942.74},
     {id:'g3',name:'ACC 아시아문화광장',area:'국립아시아문화전당',q:'국립아시아문화전당 아시아문화광장',d:'ACC 앞마당 넓은 광장. 전당 건물 사이를 천천히 걸어요.',kid:21766250,kx:481877,ky:458396,mx:14128719.62,my:4183817.14}]};
-const GK={b:{t:'보고',c:'#3aa5ff'},r:{t:'먹고',c:'#ff4a4a'},g:{t:'걷고',c:'#56e04a'}},GO=['b','r','g'],MAXP=5;
+const GK={b:{t:'보고',c:'#ff4a4a'},r:{t:'먹고',c:'#56e04a'},g:{t:'걷고',c:'#3aa5ff'}},GO=['b','r','g'],MAXP=5;
 const PID={};GO.forEach(k=>PL[k].forEach(p=>{p.k=k;PID[p.id]=p}));
 /* ===== 밝기 단계: 담은 장소의 색(보고·먹고·걷고) 가짓수 = 조각 수 0~3 ===== */
 const stages=()=>GO.filter(k=>mine.some(p=>p.k===k));
