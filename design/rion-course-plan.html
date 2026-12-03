@@ -98,7 +98,7 @@ ul{margin:1mm 0 3mm;padding-left:6mm}li{margin:1mm 0}
 <tr><th style="width:20%">고객이 하는 일</th><th style="width:42%">리온이 하는 일</th><th>고객한테 왜 필요해?</th></tr>
 <tr><td>B·R·G에서 장소 고르기</td><td>조각 색 = 단계 색. 고르면 그 조각이 채워짐</td><td>지금 어느 단계를 짜는지 바로 보임</td></tr>
 <tr><td>한 단계를 빼먹음</td><td>그 조각이 빈 채로 남고, 흰 리온: "먹을 곳은… 아직이에요…"</td><td>빠뜨린 단계를 알려 주는 체크 기능</td></tr>
-<tr><td>B·R·G를 다 고름</td><td>노란 리온으로 켜짐: "코스 완성이에요!"</td><td>코스 짜기가 끝났다는 표시</td></tr>
+<tr><td>2개 이상 고름</td><td>리온이 다시 켜짐. 고른 수만큼 밝아짐 (2개 = 2/3 · 3개 = 가장 밝은 노랑) <span class="muted">→ 07장</span></td><td>코스 짜기가 끝났다는 표시</td></tr>
 <tr><td>장소 설명 읽기</td><td>한 줄 설명을 리온 말투로. 5·18 장소는 조용히 사실만</td><td>설명 글에 통일된 목소리가 생김</td></tr>
 </table>
 <div class="box key">
@@ -135,7 +135,7 @@ ul{margin:1mm 0 3mm;padding-left:6mm}li{margin:1mm 0}
 <table>
 <tr><th style="width:45%">지금</th><th>바꾸면</th></tr>
 <tr><td>조각 누르면 <b>도장</b></td><td>설명 창 + <b>"코스에 담기"</b> 버튼</td></tr>
-<tr><td>스탬프 6개 모으면 노란 리온</td><td><b>B·R·G에서 하나 이상씩 담으면</b> 노란 리온</td></tr>
+<tr><td>스탬프 6개 모으면 노란 리온</td><td><b>2단계 이상 담으면</b> 리온이 켜짐, 3단계면 가장 밝게 <span class="muted">(07장)</span></td></tr>
 <tr><td>끝 구간: 스탬프 보기</td><td>끝 구간: <b>"내 코스"</b> — 담은 곳 목록 + 네이버·카카오 길찾기</td></tr>
 <tr><td>코스 만들기 = 따로 떨어진 창</td><td>걷는 장면이 곧 코스 만들기. 도구 버튼은 "건너뛰고 바로 고르기"로</td></tr>
 <tr><td>추천 코스 4개 = 창 안의 버튼</td><td>시작 구간에서 고르면 해당 조각이 미리 담긴 채로 걷기</td></tr>
@@ -161,6 +161,37 @@ ul{margin:1mm 0 3mm;padding-left:6mm}li{margin:1mm 0}
 <tr><td>맞춤 코스 ↔ spec</td><td>spec F1은 "사용자가 장소를 골라 코스를 새로 짜기"를 만들지 않는 것에 둠, F5는 "코스 하나". MVP의 나만의 코스와 맞지 않음 → spec 고칠지 결정</td></tr>
 <tr><td>완주 선물</td><td>spec F8에서 뺌. 굿즈는 F9 상품 소개에만</td></tr>
 <tr><td>(제안) 노란 리온 코스 카드 공유</td><td>2인 이상 일행에게 코스 보내기. 스펙에 없는 새 기능, '기록 저장' 뺀 것과 부딪히는지 결정 필요</td></tr>
+</table>
+</section>
+
+<!-- 7-2 A+B -->
+<section class="page">
+<div class="no">07 · 발표 피드백 반영 (2026-12-02 발표)</div>
+<h2>"3코스 다 돌아야 해? 2개만 가면 안 돼?"</h2>
+<div class="box key big" style="font-size:14.5pt">
+목표를 "노랗게 완성하기" → <b>"다시 켜지기 (re-ON)"</b>로 바꾼다.<br>
+<span style="font-weight:400">A. 밝기 — 조각 수만큼 밝아짐 &nbsp;+&nbsp; B. 남겨 둔 조각 — 못 찾은 조각은 다음 여행을 기다림</span>
+</div>
+<table>
+<tr><th style="width:16%">고른 조각</th><th style="width:30%">리온</th><th style="width:30%">남은 조각</th><th>리온 대사 (해요체)</th></tr>
+<tr><td>1개</td><td>아직 흰 리온 (켜지기 직전)</td><td>2개</td><td>"하나만 더 찾아 볼까요…?"</td></tr>
+<tr><td><b>2개</b></td><td><b>다시 켜짐</b> · 노랑 2/3 밝기</td><td>1개 → "다음에 찾을 조각"</td><td>"두 개만으로도 다시 켜졌어요!"<br>"남은 조각은 다음 여행에서 찾아요."</td></tr>
+<tr><td>3개</td><td>가장 밝은 노란 리온</td><td>없음</td><td>"오늘은 완전히 켜졌어요!"</td></tr>
+</table>
+<div class="two">
+<div class="box">
+<h3 style="margin-top:0">순서</h3>
+<p style="margin:0">고른 단계만 <span class="B"><b>B</b></span> → <span class="R"><b>R</b></span> → <span class="G"><b>G</b></span> 순서로 잇는다.<br>예) B·G 고름 → 보고 → 걷고</p>
+</div>
+<div class="box">
+<h3 style="margin-top:0">고객이 얻는 것</h3>
+<ul style="margin:0"><li>2개만 가도 <b>완성한 느낌</b></li><li>3개 다 도는 사람에겐 가장 밝은 리온이라는 보상</li><li>남은 조각 = 다시 올 이유</li></ul>
+</div></div>
+<h3>팀에서 정할 것</h3>
+<table>
+<tr><td style="width:4%">1</td><td>최소 개수: 2개 (피드백 기준) / 1개도 허용</td></tr>
+<tr><td>2</td><td>readme 확정 사항 "흰 → 노랑 (조각 3개)" → "2개 이상이면 켜짐, 개수만큼 밝아짐"으로 고칠지</td></tr>
+<tr><td>3</td><td>밝기 3단계 그림을 따로 그릴지, 노란 리온 빛 번짐만 조절할지</td></tr>
 </table>
 </section>
 
