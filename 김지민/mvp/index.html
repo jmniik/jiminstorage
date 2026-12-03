@@ -120,7 +120,7 @@
         </div>
         <div class="dialogue">
           <strong>리온</strong>
-          <p id="guide" aria-live="polite">안녕! B 보고, R 먹고, G 걷고에서 한 곳씩 골라줘.</p>
+          <p id="guide" aria-live="polite">안녕! R 보고, G 먹고, B 걷고에서 한 곳씩 골라줘.</p>
         </div>
       </div>
     </div>
@@ -208,7 +208,7 @@
       const next = stages[selected.findIndex(place => !place)];
       guide.textContent = complete ? '반짝! 너만의 코스가 완성됐어. 지도를 열고 출발해 볼까?'
         : ready ? '세 곳을 다 골랐네! 코스를 완성해 볼까?'
-        : total === 0 ? '안녕! B 보고, R 먹고, G 걷고에서 한 곳씩 골라줘.'
+        : total === 0 ? '안녕! R 보고, G 먹고, B 걷고에서 한 곳씩 골라줘.'
         : next.code + ' ' + next.label + '에서도 가고 싶은 곳을 골라줘.';
       notice.textContent = complete ? '선택을 바꾸면 새 코스를 만들 수 있어요.'
         : ready ? '코스를 완성하면 장소별 지도 링크가 열려요.'
