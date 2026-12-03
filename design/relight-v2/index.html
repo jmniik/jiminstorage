@@ -289,6 +289,13 @@ dialog{position:fixed}
 .glow3{filter:brightness(1.12) drop-shadow(0 0 14px rgba(255,235,150,1)) drop-shadow(0 0 40px rgba(255,210,90,1)) drop-shadow(0 0 80px rgba(255,190,70,.9))}
 .cast.lv3{grid-template-columns:repeat(4,1fr);max-width:640px;margin-left:auto;margin-right:auto;gap:28px}
 .cast.lv3 div{margin:10px}
+.rlist{display:grid;gap:10px;margin-top:10px}
+.rcard{border:4px solid #0a0a18;background:#fff;box-shadow:0 4px 0 #0a0a18}.rcard.on{box-shadow:inset 0 0 0 4px #ff4a4a,0 4px 0 #0a0a18}
+.rcard summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;padding:12px 14px;min-height:52px}.rcard summary::-webkit-details-marker{display:none}
+.rcard summary::before{content:'▶';font-size:12px}.rcard[open] summary::before{content:'▼'}
+.rcard summary b{font-size:1.05em}.rcard summary span{color:#5f5547;font-size:.9em}.rcard summary em{margin-left:auto;font-style:normal;font-weight:900;color:#c62828}
+.rbody{padding:0 14px 12px;border-top:3px dashed #d8cdb8}.rbody .nk{display:flex;gap:8px;margin:8px 0}
+.rcard.empty{border-style:dashed;box-shadow:none;color:#8a7f6c;padding:14px;text-align:center;font-size:.9em}
 </style>
 
 <section class="screen out" id="intro" hidden>
@@ -323,7 +330,7 @@ const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const SCENES=[
  {spr:'white',c:'#f4f3ff',t:'빛을 잃은 하루',p:'바쁘게 살다 나를 돌보지 못한 전구가 빛을 잃었어요.\n다시 켜지려고 빛고을 광주로 빛 조각을 찾으러 가요.\n가고 싶은 곳의 빛 조각을 골라 같이 코스를 만들어 주세요.'},
  {spr:'white',c:'#3aa5ff',t:'보고, 파란 빛 조각',p:'ACC 문화창조원, 옛 전남도청 전시관, 전일빌딩245.\n가고 싶은 곳의 빛 조각을 눌러 코스에 담아요.'},
- {spr:'white',c:'#ff4a4a',t:'먹고, 빨간 빛 조각',p:'동명동, 충장로, 구시청의 한 끼.\n끌리지 않으면 그냥 지나가도 괜찮아요.'},
+ {spr:'white',c:'#ff4a4a',t:'먹고, 빨간 빛 조각',p:'동명동 음식점과 카페.\n건물을 누르면 우리가 고른 가게들이 나와요.'},
  {spr:'white',c:'#56e04a',t:'걷고, 초록 빛 조각',p:'하늘마당과 광장을 천천히 걸어요.\n조각 하나만 담아도 켜지고, 색이 늘수록 더 밝아져요.'},
  {spr:'white',c:'#ffc53a',t:'다시 켜지는 곳',p:''},
 ];
@@ -333,11 +340,11 @@ const nk=(n,k,t)=>`<a class="n" href="${n}" target="_blank" rel="noopener" title
 const LM=[
  [{k:'char',n:'캐릭터 소개·스토리',ph:13,lam:-23},{k:'course',n:'바로 코스 고르기',ph:14,lam:21}],
  [{k:'b1',n:'ACC 문화창조원',ph:5,lam:-17},{k:'b3',n:'옛 전남도청 전시관',ph:16,mph:39.5,lam:-34},{k:'b2',n:'전일빌딩245',ph:13,lam:22}],
- [{k:'r1',n:'라그로쏘',ph:5,lam:-17},{k:'r2',n:'궁전제과 충장점',ph:16,mph:39.5,lam:-34},{k:'r3',n:'정담 구시청본점',ph:13,lam:22}],
+ [{k:'rfood',n:'동명동 음식점',ph:5,lam:-17},{k:'rcafe',n:'동명동 카페',ph:13,lam:22}],   // 누르면 가게 목록 (RG 참고)
  [{k:'g1',n:'ACC 하늘마당',ph:5,lam:-17},{k:'g2',n:'5·18민주광장',ph:16,mph:39.5,lam:-34},{k:'g3',n:'ACC 아시아문화광장',ph:13,lam:22}],
  [{k:'mycourse',n:'내 코스',ph:13,lam:-22},{k:'shop',n:'굿즈샵',ph:13,lam:22}],
 ];
-const SHORTS={char:'',b1:'',b2:'',b3:'',r1:'',r2:'',r3:'',g1:'',g2:'',g3:''};
+const SHORTS={char:'',b1:'',b2:'',b3:'',r1:'',g1:'',g2:'',g3:''};
 const todo=s=>`<p class="todo">${s}</p>`;
 const WIN={
  char:{h:'캐릭터 소개·스토리',html:()=>`<div class="cast lv3">${[['white',0,'꺼진 리온<br>조각 0개'],['yellow',1,'켜진 리온<br>1가지 색'],['yellow',2,'더 밝은 리온<br>2가지 색'],['yellow',3,'가장 밝은 리온<br>3가지 색']].map(([s,g,t])=>`<figure><div class="glow${g}" style="background-image:url(img/${s}-idle.png?v=2)"></div><figcaption>${t}</figcaption></figure>`).join('')}</div><div class="two sfw">${sfBox('char','')}<div><h3>빛을 찾으러 온 전구, 리온</h3><p>바쁘게 살다 나를 돌보지 못해 하얗게 꺼진 전구예요. 광주(光州)는 ‘빛의 고을’이라는 뜻이라, 다시 빛나기 위해 이곳으로 왔어요. 이름 리온은 영어 re-ON에서 따온 ‘다시 켜진다’는 뜻이에요.</p><p>흰색일 땐 소심하고 힘이 없어요. “혹시… ACC 같이 가 줄래요…?”</p><p>빛 조각을 <b>하나만 담아도 다시 켜져요.</b> 보고 · 먹고 · 걷고 중 <b>색이 다른 조각이 늘 때마다 더 밝아지고</b>, 세 가지를 다 모으면 가장 밝게 빛나요. 같은 색 장소를 여러 곳 담아도 밝기는 그대로예요. 못 찾은 조각은 광주에 남아 다음 여행을 기다려요.</p></div></div>`},
@@ -358,9 +365,7 @@ const PL={
  b:[{id:'b1',name:'ACC 문화창조원',area:'국립아시아문화전당',q:'국립아시아문화전당 문화창조원',d:'ACC 안의 큰 전시관. 미디어아트·현대미술 전시를 봐요.',kid:24555318,kx:482127,ky:458793,mx:14128841.63,my:4184012.10},
     {id:'b2',name:'전일빌딩245',area:'금남로',q:'전일빌딩245',mem:1,d:'5·18 때 헬기 총탄 자국이 남은 건물. 전시를 보고 8층 카페에서 광장을 내려다봐요.',kid:23996219,kx:481483,ky:458888,mx:14128526.90,my:4184058.48},
     {id:'b3',name:'옛 전남도청 전시관',area:'문화전당역',q:'옛전남도청',mem:1,d:'5·18 마지막 항쟁지를 되살린 전시관. 그날의 기록을 봐요.',kid:777465572,kx:481657,ky:458456,mx:14128612.10,my:4183846.50}],
- r:[{id:'r1',name:'라그로쏘',area:'동명동',q:'라그로쏘 동명동',d:'피자 가게. 포장해서 ACC 하늘마당에서 피크닉하기 좋아요.',kid:560873685,kx:482029,ky:460299,mx:14128793.16,my:4184751.31},
-    {id:'r2',name:'궁전제과 충장점',area:'충장로',q:'궁전제과 충장점',d:'광주 오래된 빵집. 나비파이, 공룡알빵이 유명해요.',kid:11701966,kx:481236,ky:458717,mx:14128406.27,my:4183974.44},
-    {id:'r3',name:'정담 구시청본점',area:'구시청',q:'정담 구시청',d:'소꼬리찜 전문 식당. 든든한 한 끼나 저녁 모임에 좋아요.',kid:943912734,kx:481254,ky:458103,mx:14128415.31,my:4183673.07}],
+ r:[{id:'r1',name:'라그로쏘',area:'동명동',cat:'food',menu:'피자',q:'라그로쏘 동명동',d:'피자 가게. 포장해서 ACC 하늘마당에서 피크닉하기 좋아요.',kid:560873685,kx:482029,ky:460299,mx:14128793.16,my:4184751.31}],
  g:[{id:'g1',name:'ACC 하늘마당',area:'국립아시아문화전당',q:'국립아시아문화전당 하늘마당',note:'하늘마당 개방 기간은 가기 전에 확인해 주세요.',d:'ACC 지붕 위 잔디 언덕. 돗자리 깔고 쉬거나 노을을 봐요.',kid:24727634,kx:482115,ky:459023,mx:14128835.68,my:4184124.99},
     {id:'g2',name:'5·18민주광장',area:'옛 전남도청 앞',q:'5.18민주광장',mem:1,d:'분수와 시계탑이 있는 광장. 금남로를 따라 걸어요.',kid:25022571,kx:481730,ky:458652,mx:14128647.69,my:4183942.74},
     {id:'g3',name:'ACC 아시아문화광장',area:'국립아시아문화전당',q:'국립아시아문화전당 아시아문화광장',d:'ACC 앞마당 넓은 광장. 전당 건물 사이를 천천히 걸어요.',kid:21766250,kx:481877,ky:458396,mx:14128719.62,my:4183817.14}]};
@@ -378,7 +383,7 @@ function lvP(lv){return lv===1||lv===2?`다시 켜졌어요! ${restName()} 조�
 function rionBox(){const lv=LV(),st=stages();
  return `<div class="rion"><div class="rimg glow${lv}" style="background-image:url(img/${lv>=1?'yellow':'white'}-idle.png?v=2)"></div><div><b>${LVT[lv].t}</b><p>${lvP(lv)}</p><div class="pcs">${GO.map(k=>`<span class="${st.includes(k)?'on':''}" style="--c:${GK[k].c}">${GK[k].t}</span>`).join('')}</div></div></div>`}
 const REC=[{t:'두 조각 코스',s:'보고 · 걷고만 가볍게. 2가지 색이라 리온이 한 단계 더 밝아요',ids:['b1','g1']},
- {t:'짧은 코스',s:'옛 전남도청 주변만 짧게 도는 길',ids:['b3','r2','g2']},
+ {t:'짧은 코스',s:'옛 전남도청에서 동명동까지',ids:['b3','g2','r1']},
  {t:'긴 코스',s:'금남로부터 동명동까지 천천히 하루',ids:['b2','b3','b1','r1','g1']}];
 // 순서: 보고 → 먹고 → 걷고 (같은 색 안에서는 고른 순서)
 const sortP=a=>a.slice().sort((x,y)=>GO.indexOf(x.k)-GO.indexOf(y.k));
@@ -418,6 +423,15 @@ $('wb').addEventListener('click',e=>{if(!$('wb').querySelector('.seg'))return;co
  else return;rerender();refresh()});
 
 /* ===== 수정안: 스탬프 대신 '코스에 담기'. 담은 곳은 이 페이지에서만 기억 (새로고침하면 비워짐) ===== */
+/* ===== 동명동 음식점 · 카페 목록. 가게 추가: PL.r 에 cat:'food' 또는 'cafe', menu:'파는 것' 넣으면 됨 ===== */
+const RG={rfood:{cat:'food',h:'동명동 음식점'},rcafe:{cat:'cafe',h:'동명동 카페'}};
+function groupHTML(g,openId){const L=PL.r.filter(p=>p.cat===RG[g].cat);
+ return `<p class="kind" style="--c:${GK.r.c}"><i></i>먹고 · 동명동</p><p class="lead">가게를 누르면 소개와 지도 버튼이 나와요.</p><div class="rlist">${L.map(p=>{const on=mine.includes(p);
+  return `<details class="rcard${on?' on':''}" data-id="${p.id}"${p.id===openId?' open':''}><summary><b>${esc(p.name)}</b><span>${esc(p.menu||'')}</span>${on?'<em>담음 ✓</em>':''}</summary>
+  <div class="rbody"><p>${esc(p.d)}</p><div class="nk">${nk(nUrl(p.q),kPlace(p.kid),p.name)}</div>
+  <button class="pickbig${on?' on':''}" style="--c:${GK.r.c}" data-wpick="${p.id}">${on?'✓ 코스에 담았어요 · 누르면 빼기':'＋ 코스에 담기'}</button></div></details>`}).join('')}
+  <div class="rcard empty">추가 예정 · 팀 추천 ${RG[g].cat==='food'?'음식점':'카페'} 목록이 들어갈 자리</div></div>`}
+Object.entries(RG).forEach(([g,o])=>WIN[g]={h:o.h,html:()=>groupHTML(g)});
 function placeHTML(id){const p=PID[id],on=mine.includes(p),lv=LV();
  return `<div class="two sfw">${sfBox(id)}<div><p class="kind" style="--c:${GK[p.k].c}"><i></i>${GK[p.k].t} · ${esc(p.area)}</p><h3>${esc(p.name)}</h3><p>${esc(p.d)}</p>${p.note?todo(esc(p.note)):''}
  <button class="pickbig${on?' on':''}" style="--c:${GK[p.k].c}" data-wpick="${id}">${on?'✓ 코스에 담았어요 · 누르면 빼기':'＋ 코스에 담기'}</button>
@@ -426,11 +440,12 @@ function togglePick(id){const p=PID[id],i=mine.indexOf(p);
  if(i>=0)mine.splice(i,1);else if(mine.length<MAXP)mine.push(p);else{toastMsg('#ffc53a','white','코스가 꽉 찼어요',`한 번에 ${MAXP}곳까지 담을 수 있어요.`);return}
  const before=window._lv??0,lv=LV();window._lv=lv;refresh();
  if($('win').open&&$('wt').textContent===p.name){const y=$('wb').scrollTop;$('wb').innerHTML=placeHTML(id);drawSpr();$('wb').scrollTop=y}
+ else{const g=Object.keys(RG).find(g=>$('win').open&&$('wt').textContent===RG[g].h);if(g){const y=$('wb').scrollTop;$('wb').innerHTML=groupHTML(g,id);$('wb').scrollTop=y}}
  const on=mine.includes(p);
  toastMsg(GK[p.k].c,lv>=1?'yellow':'white',on?`${p.name} 담았어요`:`${p.name} 뺐어요`,lv>before?['','리온이 다시 켜졌어요!','더 밝아졌어요!','가장 밝게 켜졌어요!'][lv]:on&&lv===before?`${GK[p.k].t} 조각은 이미 있어요. 다른 색을 담으면 더 밝아져요`:`${lv}가지 색 · 담은 곳 ${mine.length}곳`)}
 function refresh(){const st=stages(),lv=st.length;window._lv=lv;
  $('myN').innerHTML=GO.map(k=>`<i${st.includes(k)?` style="background:${GK[k].c}"`:''}></i>`).join('')+`<em>${mine.length}</em>`;
- LM.flat().forEach(m=>{const p=PID[m.k];if(!p||!m.el)return;const on=mine.includes(p);m.el.classList.toggle('picked',on);m.el.querySelector('span').textContent=on?'담음 ✓':'click'});
+ LM.flat().forEach(m=>{const p=PID[m.k];if(!m.el)return;const on=RG[m.k]?mine.some(q=>q.cat===RG[m.k].cat):p?mine.includes(p):null;if(on===null)return;m.el.classList.toggle('picked',on);m.el.querySelector('span').textContent=on?'담음 ✓':'click'});
  updateEnd()}
 function updateEnd(){const lv=LV(),S=SCENES[4],st=stages().map(k=>GK[k].t).join(' · ');
  Object.assign(S,[{t:'아직 빛이 모자라요',p:'빛 조각을 하나도 안 담았어요…\n오른쪽 아래 ‘바로 고르기’로 골라도 돼요…'},
@@ -504,7 +519,7 @@ const PLAZA=()=>spr(40,22,(x,w,h)=>{x.fillStyle='#cfc6b4';x.fillRect(0,14,w,8);f
  x.fillStyle='#7ab8e0';x.fillRect(4,11,14,3);x.fillStyle='#bfe6ff';x.fillRect(10,5,2,6);x.fillRect(7,8,1,3);x.fillRect(14,8,1,3)});
 const SQUARE=()=>spr(44,14,(x,w,h)=>{x.fillStyle='#d8d0bc';x.fillRect(0,8,w,6);for(let i=0;i<w;i+=3){x.fillStyle=hash(i,2)<.5?'#c4bba6':'#e6dfcc';x.fillRect(i,9+(i%2),2,1)}   // 아시아문화광장: 유리 건물 사이 광장
  x.fillStyle='#4f7f96';x.fillRect(1,0,13,8);x.fillRect(30,0,13,8);for(let y=1;y<8;y+=2)for(let i=2;i<14;i+=2){x.fillStyle='#9fd0e6';x.fillRect(i,y,1,1);x.fillRect(i+29,y,1,1)}});
-const SP={char:HOUSE(),course:SIGN(),mycourse:SIGN(),b1:ACC(),b3:GUDO(),b2:JEONIL(),r1:shop(28,20,[190,150,110],'#5a8a5a',5),r2:shop(22,20,[120,95,150],'#f08a2a',9),r3:shop(24,18,[150,90,70],'#d94a7a',3),g1:MADANG(),g2:PLAZA(),g3:SQUARE(),shop:BOOTH('#f0a830',0)};
+const SP={char:HOUSE(),course:SIGN(),mycourse:SIGN(),b1:ACC(),b3:GUDO(),b2:JEONIL(),r1:shop(28,20,[190,150,110],'#5a8a5a',5),rfood:shop(28,20,[190,150,110],'#d94a4a',5),rcafe:shop(24,22,[150,120,95],'#f0a830',9),g1:MADANG(),g2:PLAZA(),g3:SQUARE(),shop:BOOTH('#f0a830',0)};
 
 const WORLD=[];
 (function(){const warm=[[110,80,140],[150,90,110],[80,110,150],[170,110,90],[90,130,130]];
