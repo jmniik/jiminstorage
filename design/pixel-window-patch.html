@@ -1,4 +1,4 @@
-<!-- 사용법 (2026-12-04 김지민 픽셀 창 시안 v27)
+<!-- 사용법 (2026-12-04 김지민 픽셀 창 시안 v28)
 1) 아래 <script>를 index.html의 </body> 바로 앞에 붙여 넣기
 2) groupHTML 함수 안에서 두 군데 바꾸기
    - 바꾸기 전: <span>${esc(p.menu||'')}</span>${on?'<em>코스에 담음</em>':''}</summary>
@@ -15,8 +15,9 @@
      바꾼 뒤:  };GPS.dcafe=GPS.dfood;   // 음식점·카페 도장은 같은 동명동 범위에서 찍힘 ⏎ let got=new Set();try{got=new Set((JSON.parse(localStorage.getItem(SKEY))||[]).flatMap(k=>k==='dong'?['dfood','dcafe']:[k]).filter(k=>STAMP.includes(k)))}catch(e){}
    - 바꾸기 전: RG[k]?'dong':null;   // 동명동 음식점·카페 창에는 동명동 도장
      바꾼 뒤:  RG[k]?(k==='rcafe'?'dcafe':'dfood'):null;   // 동명동 음식점 창엔 음식점 도장, 카페 창엔 카페 도장
+4) 플러스(＋)를 굵은 픽셀 플러스로: 스크립트 안의 '＋ 이 코스 담기', '＋ 코스에 담기' 속 '＋ ' 를 모두 <i class="pplus" aria-hidden="true"></i> 로 바꾸기 (픽셀 글꼴에 ＋ 글자가 없어서 얇게 나옴. 2)번에서 넣는 줄의 ＋도 같이)
 -->
 <script>/* 픽셀 창 시안: 장소 창의 '코스에 담기'를 도장 찍기 버튼 옆으로 옮김. 가게 이름 줄의 담기 버튼은 눌러도 칸이 접히거나 펼쳐지지 않게 */
 (()=>{const wb=document.getElementById('wb');
-new MutationObserver(()=>{const g=wb.querySelector('.gps'),p=wb.querySelector('.pbody .pickbig');if(!g||!p)return;const b=g.querySelector('[data-gps]');p.textContent=p.classList.contains('on')?'✓ 담았어요':'＋ 코스에 담기';b?g.insertBefore(p,b):g.append(p)}).observe(wb,{childList:true,subtree:true});
+new MutationObserver(()=>{const g=wb.querySelector('.gps'),p=wb.querySelector('.pbody .pickbig');if(!g||!p)return;const b=g.querySelector('[data-gps]');p.innerHTML=p.classList.contains('on')?'✓ 담았어요':'<i class="pplus" aria-hidden="true"></i>코스에 담기';b?g.insertBefore(p,b):g.append(p)}).observe(wb,{childList:true,subtree:true});
 wb.addEventListener('click',e=>{if(e.target.closest('summary [data-wpick]'))e.preventDefault()},true)})()</script>

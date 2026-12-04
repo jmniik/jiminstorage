@@ -1,5 +1,5 @@
 /* 사용법: 팀 사이트 index.html의 </style> 바로 앞에 통째로 붙여 넣기. pixel-window-patch.html도 같이 넣어야 함
-   2026-12-04 김지민 픽셀 창 시안 v27 */
+   2026-12-04 김지민 픽셀 창 시안 v28 */
 /* ===== 픽셀 창 (개인 시안) =====
    그림자 전부 없앰, 선은 3px 하나로 통일, 모서리는 3px 계단으로 둥글게
    버튼: 커서가 닿으면 색이 바뀌고, 누르면 살짝 딸깍 (0.995배, 튕김 없음) */
@@ -82,3 +82,4 @@ dialog{width:min(1320px,88vw);height:min(880px,84vh);border:3px solid transparen
 /* 첫 화면 화살표: 버튼 선이 4px이 된 만큼 같이 키움 (도트 1칸 3px → 4px) */
 .ask .px::before{width:28px;height:44px;margin-top:-22px;left:-46px}#go::before{width:28px;height:44px;margin-top:-22px;left:-50px}@media(max-width:760px){#go::before{left:-40px}}
 @media(prefers-reduced-motion:reduce){#win *{transition:none!important}}
+.pplus{display:inline-block;width:12px;height:12px;margin-right:8px;vertical-align:-1px;background:linear-gradient(currentColor,currentColor) center/12px 4px no-repeat,linear-gradient(currentColor,currentColor) center/4px 12px no-repeat}
