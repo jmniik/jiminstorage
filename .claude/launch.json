@@ -24,6 +24,18 @@
         "design/relight-v2"
       ],
       "port": 8766
+    },
+    {
+      "name": "pixel-win",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8767",
+        "--directory",
+        "C:/Users/LGPC/AppData/Local/Temp/claude/4a9ab2a770b1dcbf/e81eef19-e146-4d6e-aedc-7bb7b1541bf4/scratchpad/pixel-site"
+      ],
+      "port": 8767
     }
   ]
 }
