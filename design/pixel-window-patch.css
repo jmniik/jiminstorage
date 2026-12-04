@@ -1,5 +1,5 @@
 /* 사용법: 팀 사이트 index.html의 </style> 바로 앞에 통째로 붙여 넣기. pixel-window-patch.html도 같이 넣어야 함
-   2026-12-04 김지민 픽셀 창 시안 v17 */
+   2026-12-04 김지민 픽셀 창 시안 v20 */
 /* ===== 픽셀 창 (개인 시안) =====
    그림자 전부 없앰, 선은 3px 하나로 통일, 모서리는 3px 계단으로 둥글게
    버튼: 커서가 닿으면 색이 바뀌고, 누르면 살짝 딸깍 (0.97배, 튕김 없음) */
@@ -42,6 +42,7 @@ dialog{width:min(1320px,88vw);height:min(880px,84vh);border:3px solid transparen
 #win .opt:hover{background-color:#fff1b8!important;background-image:none!important}
 /* 큰 칸(장소·도장·숏폼)은 누를 때 0.99배: 작아지는 건 티 안 나고 클릭 느낌만 */
 #win .opt:active,#win .stamp:active,#win .pic:active,#win .map li button:active{transform:scale(.99)!important}
+#win .gcard .gimg{transition:transform .08s ease-out}#win .gcard:hover .gimg{transform:none!important}#win .gcard:active .gimg{transform:scale(.99)!important}
 #win .path .chip:hover{transform:none}
 /* 동명동 가게 칸: 누르면 설명만 펼쳐지니까 효과 없음 */
 #win .rcard summary,#win .rcard summary:hover,#win .rcard summary:active{background:none!important;filter:none!important;transform:none!important;transition:none}
@@ -69,6 +70,7 @@ dialog{width:min(1320px,88vw);height:min(880px,84vh);border:3px solid transparen
 .ask .px:active,#go:active{transform:scale(.97)!important;transition:transform .06s}
 .tools button,#endBtn{border-color:transparent!important;border-image:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='7' height='7' viewBox='0 0 7 7' shape-rendering='crispEdges'><rect x='2' y='0' width='1' height='1' fill='%230a0a18'/><rect x='3' y='0' width='1' height='1' fill='%230a0a18'/><rect x='4' y='0' width='1' height='1' fill='%230a0a18'/><rect x='1' y='1' width='1' height='1' fill='%230a0a18'/><rect x='5' y='1' width='1' height='1' fill='%230a0a18'/><rect x='0' y='2' width='1' height='1' fill='%230a0a18'/><rect x='6' y='2' width='1' height='1' fill='%230a0a18'/><rect x='0' y='3' width='1' height='1' fill='%230a0a18'/><rect x='6' y='3' width='1' height='1' fill='%230a0a18'/><rect x='0' y='4' width='1' height='1' fill='%230a0a18'/><rect x='6' y='4' width='1' height='1' fill='%230a0a18'/><rect x='1' y='5' width='1' height='1' fill='%230a0a18'/><rect x='5' y='5' width='1' height='1' fill='%230a0a18'/><rect x='2' y='6' width='1' height='1' fill='%230a0a18'/><rect x='3' y='6' width='1' height='1' fill='%230a0a18'/><rect x='4' y='6' width='1' height='1' fill='%230a0a18'/></svg>") 3 / 9px / 0 stretch;background-clip:padding-box!important;box-shadow:none!important;transition:transform .08s ease-out,filter .12s}
 .tools button:hover,#endBtn:hover{background-image:radial-gradient(120% 100% at 50% -10%,rgba(255,255,255,.7),rgba(255,255,255,0) 65%)!important}
+#endBtn,#go{animation:none!important}
 .tools button:active{transform:scale(.97)!important;transition:transform .06s}
 .piece .bub{border:3px solid transparent;border-image:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='7' height='7' viewBox='0 0 7 7' shape-rendering='crispEdges'><rect x='2' y='0' width='1' height='1' fill='%230a0a18'/><rect x='3' y='0' width='1' height='1' fill='%230a0a18'/><rect x='4' y='0' width='1' height='1' fill='%230a0a18'/><rect x='1' y='1' width='1' height='1' fill='%230a0a18'/><rect x='5' y='1' width='1' height='1' fill='%230a0a18'/><rect x='0' y='2' width='1' height='1' fill='%230a0a18'/><rect x='6' y='2' width='1' height='1' fill='%230a0a18'/><rect x='0' y='3' width='1' height='1' fill='%230a0a18'/><rect x='6' y='3' width='1' height='1' fill='%230a0a18'/><rect x='0' y='4' width='1' height='1' fill='%230a0a18'/><rect x='6' y='4' width='1' height='1' fill='%230a0a18'/><rect x='1' y='5' width='1' height='1' fill='%230a0a18'/><rect x='5' y='5' width='1' height='1' fill='%230a0a18'/><rect x='2' y='6' width='1' height='1' fill='%230a0a18'/><rect x='3' y='6' width='1' height='1' fill='%230a0a18'/><rect x='4' y='6' width='1' height='1' fill='%230a0a18'/></svg>") 3 / 9px / 0 stretch;background-clip:padding-box!important;box-shadow:none!important}
 .piece .bub::after{margin-top:0}
