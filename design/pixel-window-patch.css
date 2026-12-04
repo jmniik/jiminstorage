@@ -1,5 +1,5 @@
 /* 사용법: 팀 사이트 index.html의 </style> 바로 앞에 통째로 붙여 넣기. pixel-window-patch.html도 같이 넣어야 함
-   2026-12-04 김지민 픽셀 창 시안 v24 */
+   2026-12-04 김지민 픽셀 창 시안 v27 */
 /* ===== 픽셀 창 (개인 시안) =====
    그림자 전부 없앰, 선은 3px 하나로 통일, 모서리는 3px 계단으로 둥글게
    버튼: 커서가 닿으면 색이 바뀌고, 누르면 살짝 딸깍 (0.995배, 튕김 없음) */
@@ -29,6 +29,8 @@ dialog{width:min(1320px,88vw);height:min(880px,84vh);border:3px solid transparen
 /* 선택된 칸 표시는 그림자가 아니라 안쪽 색 선 (그림자 없애기에서 다시 살림) */
 #win .opt[aria-pressed=true]{box-shadow:inset 0 0 0 3px var(--c)!important}
 #win .pickbig.on{box-shadow:inset 0 0 0 3px var(--c)!important}
+#win .how .gem{width:42px;height:56px;border:0!important;border-image:none!important;transform:none;background:url(img/white.png) center/contain no-repeat;image-rendering:pixelated;box-shadow:none!important}
+#win .stamp:hover{background-color:color-mix(in srgb,var(--c) 20%,#fff)!important}
 #win .stamp.got,#win .stamp.got:hover{background-color:color-mix(in srgb,var(--c) 20%,#fff)!important;box-shadow:inset 0 0 0 3px var(--c)!important}
 #win .scell .see{border:0!important;border-image:none!important;background:none!important;box-shadow:none!important;transition:transform .08s ease-out}#win .scell .see:hover{color:#0a0a18}#win .scell .see:active{transform:scale(.995)}
 #win .rcard.on{box-shadow:inset 0 0 0 3px #56e04a!important}
