@@ -1,5 +1,5 @@
-/* 사용법: 팀 사이트 index.html의 </style> 바로 앞에 이 내용을 통째로 붙여 넣기 (기존 코드는 안 바꿈)
-   2026-12-04 김지민 픽셀 창 시안 v6 */
+/* 사용법: 팀 사이트 index.html의 </style> 바로 앞에 통째로 붙여 넣기. pixel-window-patch.js도 같이 넣어야 함
+   2026-12-04 김지민 픽셀 창 시안 v7 */
 /* ===== 픽셀 창 (개인 시안) =====
    그림자 전부 없앰, 선은 3px 하나로 통일, 모서리는 3px 계단으로 둥글게
    버튼: 커서가 닿으면 색이 바뀌고, 누르면 쏙 들어갔다 또잉 튀어나옴 */
@@ -22,10 +22,9 @@ dialog{width:min(1320px,88vw);height:min(880px,84vh);border:3px solid transparen
 /* 숏폼 칸: 위아래로 뜨지 않고 빛만 들어옴. 재생 표시는 네모 없이 매끈한 검정 삼각형 */
 #win .pic{border-color:transparent!important;border-image:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='11' height='11' viewBox='0 0 11 11' shape-rendering='crispEdges'><rect x='3' y='0' width='1' height='1' fill='%230a0a18'/><rect x='4' y='0' width='1' height='1' fill='%230a0a18'/><rect x='5' y='0' width='1' height='1' fill='%230a0a18'/><rect x='6' y='0' width='1' height='1' fill='%230a0a18'/><rect x='7' y='0' width='1' height='1' fill='%230a0a18'/><rect x='1' y='1' width='1' height='1' fill='%230a0a18'/><rect x='2' y='1' width='1' height='1' fill='%230a0a18'/><rect x='8' y='1' width='1' height='1' fill='%230a0a18'/><rect x='9' y='1' width='1' height='1' fill='%230a0a18'/><rect x='1' y='2' width='1' height='1' fill='%230a0a18'/><rect x='9' y='2' width='1' height='1' fill='%230a0a18'/><rect x='0' y='3' width='1' height='1' fill='%230a0a18'/><rect x='10' y='3' width='1' height='1' fill='%230a0a18'/><rect x='0' y='4' width='1' height='1' fill='%230a0a18'/><rect x='10' y='4' width='1' height='1' fill='%230a0a18'/><rect x='0' y='5' width='1' height='1' fill='%230a0a18'/><rect x='10' y='5' width='1' height='1' fill='%230a0a18'/><rect x='0' y='6' width='1' height='1' fill='%230a0a18'/><rect x='10' y='6' width='1' height='1' fill='%230a0a18'/><rect x='0' y='7' width='1' height='1' fill='%230a0a18'/><rect x='10' y='7' width='1' height='1' fill='%230a0a18'/><rect x='1' y='8' width='1' height='1' fill='%230a0a18'/><rect x='9' y='8' width='1' height='1' fill='%230a0a18'/><rect x='1' y='9' width='1' height='1' fill='%230a0a18'/><rect x='2' y='9' width='1' height='1' fill='%230a0a18'/><rect x='8' y='9' width='1' height='1' fill='%230a0a18'/><rect x='9' y='9' width='1' height='1' fill='%230a0a18'/><rect x='3' y='10' width='1' height='1' fill='%230a0a18'/><rect x='4' y='10' width='1' height='1' fill='%230a0a18'/><rect x='5' y='10' width='1' height='1' fill='%230a0a18'/><rect x='6' y='10' width='1' height='1' fill='%230a0a18'/><rect x='7' y='10' width='1' height='1' fill='%230a0a18'/></svg>") 5 / 15px / 0 stretch;background-clip:padding-box!important;transform:none!important;animation:none!important;transition:filter .15s}
 #win .pic:hover,#win .pic:focus-visible{filter:drop-shadow(0 0 6px rgba(255,214,102,.95)) drop-shadow(0 0 16px rgba(255,190,60,.55));outline:none}
-#win .pic .play{background:none!important;border:0!important;width:96px;height:96px;margin:-48px 0 0 -48px;transform:none!important;transition:filter .15s}
+#win .pic .play{background:none!important;border:0!important;width:96px;height:96px;top:50%;margin:-48px 0 0 -48px;transform:none!important;filter:none!important}
 #win .pic .play svg{display:none}
-#win .pic .play::before{content:'';width:50px;height:58px;margin-left:10px;background:#0a0a18;clip-path:polygon(0 0,100% 50%,0 100%)}
-#win .pic:hover .play,#win .pic:focus-visible .play{filter:drop-shadow(0 0 4px #fff3c4) drop-shadow(0 0 10px rgba(255,214,102,.95)) drop-shadow(0 0 20px rgba(255,120,80,.6))}
+#win .pic .play::before{content:'';width:50px;height:58px;margin-left:8px;background:#0a0a18;clip-path:polygon(0 0,100% 50%,0 100%)}
 /* 선택된 칸 표시는 그림자가 아니라 안쪽 색 선 (그림자 없애기에서 다시 살림) */
 #win .opt[aria-pressed=true]{box-shadow:inset 0 0 0 3px var(--c)!important}
 #win .pickbig.on{box-shadow:inset 0 0 0 3px var(--c)!important}
@@ -43,4 +42,11 @@ dialog{width:min(1320px,88vw);height:min(880px,84vh);border:3px solid transparen
  dialog{border-width:0;border-image:none;background:#fbf6e6}
  .bar,.body{clip-path:none}
 }
+/* 추천 코스 카드 두 개 높이 같게, '이 코스 담기' 버튼 줄 맞춤 */
+#win .recs{align-items:stretch}#win .recs>div{display:flex;flex-direction:column}#win .recs>div>.res{flex:1}
+/* 장소 창: '코스에 담기'는 도장 찍기 칸 안, 도장 찍기 버튼 옆 */
+#win .gps .pickbig{width:auto;margin:0;flex:none;min-height:44px;padding:0 16px;font-size:16px;background-color:#ffe27a}#win .gps .pickbig.on{background-color:#fff}
+/* 동명동 가게: 담기 버튼은 가게 이름 줄 오른쪽 끝 */
+#win .rcard summary .rpick{margin:0 0 0 auto;width:auto;flex:none;min-height:40px;padding:0 14px;font-size:15px}
+@media(max-width:760px){#win .rcard summary{flex-wrap:wrap}#win .rcard summary .rpick{min-height:38px;font-size:14px}}
 @media(prefers-reduced-motion:reduce){#win *{transition:none!important}}
