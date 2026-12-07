@@ -232,7 +232,7 @@
   </footer>
   <script>
     /* 방문 집계: 날짜(한국 시간)마다 따로 센다 → 매일 0부터 시작
-       노출 = 페이지가 열릴 때마다 +1
+       (노출 = 인스타·블로그 홍보글 노출 수라서 여기서 안 세고 admin.html에 직접 적음)
        방문 = 같은 브라우저는 하루 1번만 +1
        행동 = 지도 링크(네이버·카카오) 클릭마다 +1
        관리자 페이지: admin.html */
@@ -252,7 +252,6 @@
         try { fetch(url, { mode: 'cors', keepalive: true }).catch(function () {}); } catch (e) {}
       }
 
-      hit('view');
       if (get('rl_visit_' + day) !== '1') { set('rl_visit_' + day, '1'); hit('visit'); }
       document.addEventListener('click', function (e) {
         if (e.target.closest && e.target.closest('.maps a')) hit('action');
