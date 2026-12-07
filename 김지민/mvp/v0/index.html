@@ -237,7 +237,7 @@
        행동 = 지도 링크(네이버·카카오) 클릭마다 +1
        관리자 페이지: admin.html */
     (function () {
-      var API = 'https://abacus.jasoncameron.dev/hit/relight-v0-axc5/';
+      var API = 'https://abacus.jasoncameron.dev/hit/relight-v0-axc5-v2/'; // 12-07 테스트·봇 숫자 버리고 새로 시작
       var host = location.hostname;
       var store = null;
       try { store = window.localStorage; } catch (e) {}
@@ -245,6 +245,8 @@
       function set(k, v) { try { store && store.setItem(k, v); } catch (e) {} }
       // 로컬에서 열거나, 관리자 페이지에서 '이 브라우저 제외'를 켠 경우 세지 않음
       if (location.protocol === 'file:' || host === 'localhost' || host === '127.0.0.1' || get('rl_exclude') === '1') return;
+      // 배포 확인용 자동 브라우저·검색 봇은 세지 않음
+      if (navigator.webdriver || /bot|crawl|spider|headless|vercel|lighthouse|preview/i.test(navigator.userAgent)) return;
 
       var day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul' }).format(new Date()); // YYYY-MM-DD
       function hit(metric) {
