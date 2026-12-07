@@ -22,7 +22,7 @@
     *, *::before, *::after { box-sizing: border-box; }
     body { margin: 0; background: var(--paper); color: var(--ink); }
     :focus-visible { outline: 3px solid #4f70e5; outline-offset: 3px; }
-    .wrap { width: min(100% - 32px, 820px); margin-inline: auto; }
+    .wrap { width: min(100% - 32px, 900px); margin-inline: auto; }
     header { background: var(--navy); color: #fff; padding-block: 28px; }
     header p { margin: 0 0 6px; color: #e3cd9b; font-size: .85rem; font-weight: 700; }
     h1 { margin: 0; font-size: clamp(1.6rem, 5vw, 2.2rem); letter-spacing: -.05em; }
@@ -32,17 +32,19 @@
     button { font: inherit; font-weight: 700; font-size: .88rem; min-height: 40px; padding: 6px 14px; border: 1px solid #909baa; border-radius: 8px; background: #fff; color: var(--ink); cursor: pointer; }
     button:hover { border-color: var(--blue); color: var(--blue); }
     button:disabled { opacity: .5; cursor: default; }
-    .card { background: #fff; border: 1px solid var(--rule); border-radius: 16px; overflow: hidden; }
+    .card { background: #fff; border: 1px solid var(--rule); border-radius: 16px; overflow-x: auto; }
     table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-    th, td { padding: 12px 16px; text-align: right; border-bottom: 1px solid var(--rule); }
+    th, td { padding: 12px 14px; text-align: right; border-bottom: 1px solid var(--rule); white-space: nowrap; }
     th:first-child, td:first-child { text-align: left; }
     thead th { font-size: .8rem; color: var(--muted); background: #f2f4f7; font-weight: 800; }
     thead th span { display: block; font-weight: 500; font-size: .72rem; margin-top: 2px; }
-    .c-view { color: var(--blue); }
+    thead tr.group th { padding-block: 8px 0; border-bottom: 0; text-align: center; }
+    .c-expo { color: var(--blue); }
     .c-visit { color: var(--red); }
     .c-action { color: var(--green); }
     td { font-size: 1rem; font-weight: 700; }
     td:first-child { font-weight: 600; }
+    td.expo-sum, th.expo-sum { border-right: 1px solid var(--rule); }
     tr.today td { background: #fffbea; }
     .tag { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 99px; background: #f6da87; color: #3a2e00; font-size: .7rem; font-weight: 800; vertical-align: 1px; }
     tfoot td { background: #f2f4f7; border-bottom: 0; font-weight: 850; }
@@ -50,7 +52,7 @@
     .note { margin-top: 18px; color: var(--muted); font-size: .83rem; line-height: 1.7; }
     .note p { margin: 0 0 6px; }
     .exclude { display: flex; align-items: center; gap: 8px; margin-top: 18px; font-size: .88rem; }
-    .exclude input { width: 18px; height: 18px; }
+    .exclude input { width: 18px; height: 18px; flex: none; }
     @media (max-width: 480px) {
       th, td { padding: 10px 8px; }
       td { font-size: .92rem; }
@@ -72,23 +74,9 @@
     </div>
     <div class="card">
       <table>
-        <thead>
-          <tr>
-            <th scope="col">날짜</th>
-            <th scope="col" class="c-view">노출<span>페이지 열림</span></th>
-            <th scope="col" class="c-visit">방문<span>하루 1번/브라우저</span></th>
-            <th scope="col" class="c-action">행동<span>지도 링크 클릭</span></th>
-          </tr>
-        </thead>
+        <thead id="head"></thead>
         <tbody id="rows"></tbody>
-        <tfoot>
-          <tr>
-            <td>합계</td>
-            <td id="sum-view">0</td>
-            <td id="sum-visit">0</td>
-            <td id="sum-action">0</td>
-          </tr>
-        </tfoot>
+        <tfoot id="foot"></tfoot>
       </table>
     </div>
     <label class="exclude">
@@ -96,16 +84,32 @@
       이 브라우저에서 연 사이트는 집계에서 빼기 (팀원 확인용)
     </label>
     <div class="note">
-      <p>· 날짜는 한국 시간 기준이고, 날짜마다 0에서 시작해.</p>
-      <p>· 이 페이지는 열어두면 1시간마다 자동으로 다시 불러와.</p>
-      <p>· 지난 날짜 숫자는 이 브라우저에 저장해 두고 다시 묻지 않아 (오늘만 새로 불러옴).</p>
+      <p>· 노출 = 인스타·블로그 홍보글이 보인 횟수. 각 채널 통계를 보고 직접 적는 숫자야.</p>
+      <p>· 방문 = 사이트를 연 브라우저 수 (같은 브라우저는 하루 1번). 행동 = 지도 링크 클릭 수.</p>
+      <p>· 날짜는 한국 시간 기준이고, 날짜마다 0에서 시작해. 열어두면 1시간마다 자동으로 다시 불러와.</p>
     </div>
   </main>
   <script>
     (function () {
       var START = '2026-12-07';                 // 집계 시작일 (이날 모두 0에서 시작)
+
+      /* ── 홍보글 노출 수 (직접 적는 곳) ──────────────────────
+         채널을 늘리려면 CHANNELS에 한 줄 추가.
+         숫자는 EXPOSURE에 날짜별로 적음. 안 적은 날짜·채널은 0. */
+      var CHANNELS = [
+        { id: 'insta', name: '인스타' },
+        { id: 'blog',  name: '블로그' }
+      ];
+      var EXPOSURE = {
+        // '2026-12-08': { insta: 0, blog: 0 },
+      };
+      /* ─────────────────────────────────────────────────── */
+
       var API = 'https://abacus.jasoncameron.dev/get/relight-v0-axc5/';
-      var METRICS = ['view', 'visit', 'action'];
+      var METRICS = [
+        { id: 'visit',  name: '방문', sub: '하루 1번/브라우저', cls: 'c-visit' },
+        { id: 'action', name: '행동', sub: '지도 링크 클릭',    cls: 'c-action' }
+      ];
       var HOUR = 60 * 60 * 1000;
       var GAP = 400;                            // 무료 API 제한(10초 30회) 안 넘게 요청 간격
 
@@ -124,8 +128,35 @@
       }
       var WD = ['일', '월', '화', '수', '목', '금', '토'];
       function label(day) { return day.slice(5).replace('-', '.') + ' (' + WD[new Date(day + 'T00:00:00Z').getUTCDay()] + ')'; }
+      function num(n) { return n.toLocaleString('ko-KR'); }
+      function expo(day, ch) { var e = EXPOSURE[day]; return (e && +e[ch]) || 0; }
 
-      function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+      function cell(tag, text, cls) {
+        var el = document.createElement(tag);
+        el.textContent = text;
+        if (cls) el.className = cls;
+        return el;
+      }
+
+      // 표 머리: 노출(채널들 + 합계) | 방문 | 행동
+      (function buildHead() {
+        var head = document.getElementById('head');
+        var g = document.createElement('tr'); g.className = 'group';
+        g.appendChild(cell('th', ''));
+        var gx = cell('th', '노출 (홍보글)', 'c-expo expo-sum'); gx.colSpan = CHANNELS.length + 1; g.appendChild(gx);
+        var gs = cell('th', '사이트'); gs.colSpan = METRICS.length; g.appendChild(gs);
+        head.appendChild(g);
+        var r = document.createElement('tr');
+        var d = cell('th', '날짜'); d.scope = 'col'; r.appendChild(d);
+        CHANNELS.forEach(function (c) { var th = cell('th', c.name, 'c-expo'); th.scope = 'col'; r.appendChild(th); });
+        var s = cell('th', '합계', 'c-expo expo-sum'); s.scope = 'col'; r.appendChild(s);
+        METRICS.forEach(function (m) {
+          var th = cell('th', m.name, m.cls); th.scope = 'col';
+          th.appendChild(cell('span', m.sub)); r.appendChild(th);
+        });
+        head.appendChild(r);
+      })();
+
       function getCount(metric, day) {
         return fetch(API + metric + '-' + day).then(function (res) {
           if (res.status === 404) return 0;     // 아직 아무도 안 온 날 = 0
@@ -133,33 +164,44 @@
           return res.json().then(function (j) { return j.value || 0; });
         });
       }
+      function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
 
       var rowsEl = document.getElementById('rows');
+      var footEl = document.getElementById('foot');
       var statusEl = document.getElementById('status');
       var btn = document.getElementById('refresh');
       var busy = false;
 
       function render(list, data, now) {
-        var sum = { view: 0, visit: 0, action: 0 };
+        var sum = { expo: 0 };
+        CHANNELS.forEach(function (c) { sum[c.id] = 0; });
+        METRICS.forEach(function (m) { sum[m.id] = 0; });
         rowsEl.innerHTML = '';
         list.forEach(function (day) {
           var tr = document.createElement('tr');
           if (day === now) tr.className = 'today';
-          var th = document.createElement('td');
-          th.textContent = label(day);
-          if (day === now) { var t = document.createElement('span'); t.className = 'tag'; t.textContent = '오늘 · 집계 중'; th.appendChild(t); }
-          tr.appendChild(th);
+          var first = cell('td', label(day));
+          if (day === now) first.appendChild(cell('span', '오늘 · 집계 중', 'tag'));
+          tr.appendChild(first);
+          var daySum = 0;
+          CHANNELS.forEach(function (c) { var v = expo(day, c.id); daySum += v; sum[c.id] += v; tr.appendChild(cell('td', num(v))); });
+          sum.expo += daySum;
+          tr.appendChild(cell('td', num(daySum), 'expo-sum'));
           METRICS.forEach(function (m) {
-            var td = document.createElement('td');
-            var v = data[day] && data[day][m];
-            if (v === undefined) td.textContent = '…';
-            else if (v === null) { td.textContent = '–'; td.className = 'err'; }
-            else { td.textContent = v.toLocaleString('ko-KR'); sum[m] += v; }
-            tr.appendChild(td);
+            var v = data[day] && data[day][m.id];
+            if (v === undefined) tr.appendChild(cell('td', '…'));
+            else if (v === null) tr.appendChild(cell('td', '–', 'err'));
+            else { sum[m.id] += v; tr.appendChild(cell('td', num(v))); }
           });
           rowsEl.appendChild(tr);
         });
-        METRICS.forEach(function (m) { document.getElementById('sum-' + m).textContent = sum[m].toLocaleString('ko-KR'); });
+        footEl.innerHTML = '';
+        var f = document.createElement('tr');
+        f.appendChild(cell('td', '합계'));
+        CHANNELS.forEach(function (c) { f.appendChild(cell('td', num(sum[c.id]))); });
+        f.appendChild(cell('td', num(sum.expo), 'expo-sum'));
+        METRICS.forEach(function (m) { f.appendChild(cell('td', num(sum[m.id]))); });
+        footEl.appendChild(f);
       }
 
       async function load() {
@@ -170,7 +212,7 @@
         var data = {}, failed = 0;
         list.forEach(function (d) {             // 지난 날짜는 저장해 둔 값 사용
           if (d === now) return;
-          var c = sget('rl_admin_' + d);
+          var c = sget('rl_admin2_' + d);
           if (c) { try { data[d] = JSON.parse(c); } catch (e) {} }
         });
         render(list, data, now);
@@ -181,16 +223,16 @@
           data[d] = {};
           var ok = true;
           for (var j = 0; j < METRICS.length; j++) {
-            try { data[d][METRICS[j]] = await getCount(METRICS[j], d); }
-            catch (e) { data[d][METRICS[j]] = null; ok = false; failed++; }
+            try { data[d][METRICS[j].id] = await getCount(METRICS[j].id, d); }
+            catch (e) { data[d][METRICS[j].id] = null; ok = false; failed++; }
             render(list, data, now);
             await wait(GAP);
           }
-          if (ok && d !== now) sset('rl_admin_' + d, JSON.stringify(data[d]));
+          if (ok && d !== now) sset('rl_admin2_' + d, JSON.stringify(data[d]));
         }
-        var t = new Date().toLocaleTimeString('ko-KR', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit' });
-        var next = new Date(Date.now() + HOUR).toLocaleTimeString('ko-KR', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit' });
-        statusEl.textContent = (failed ? '일부 못 불러옴(–) · ' : '') + '마지막 갱신 ' + t + ' · 다음 자동 갱신 ' + next;
+        var opt = { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit' };
+        statusEl.textContent = (failed ? '일부 못 불러옴(–) · ' : '') + '마지막 갱신 ' + new Date().toLocaleTimeString('ko-KR', opt) +
+          ' · 다음 자동 갱신 ' + new Date(Date.now() + HOUR).toLocaleTimeString('ko-KR', opt);
         busy = false; btn.disabled = false;
       }
 
