@@ -230,5 +230,34 @@
   <footer>
     <div class="wrap"><p>팀 내부 시연용 · 방문 전 전시, 매장 및 하늘마당 이용 정보를 확인해 주세요.</p></div>
   </footer>
+  <script>
+    /* 방문 집계: 날짜(한국 시간)마다 따로 센다 → 매일 0부터 시작
+       노출 = 페이지가 열릴 때마다 +1
+       방문 = 같은 브라우저는 하루 1번만 +1
+       행동 = 지도 링크(네이버·카카오) 클릭마다 +1
+       관리자 페이지: admin.html */
+    (function () {
+      var API = 'https://abacus.jasoncameron.dev/hit/relight-v0-axc5/';
+      var host = location.hostname;
+      var store = null;
+      try { store = window.localStorage; } catch (e) {}
+      function get(k) { try { return store && store.getItem(k); } catch (e) { return null; } }
+      function set(k, v) { try { store && store.setItem(k, v); } catch (e) {} }
+      // 로컬에서 열거나, 관리자 페이지에서 '이 브라우저 제외'를 켠 경우 세지 않음
+      if (location.protocol === 'file:' || host === 'localhost' || host === '127.0.0.1' || get('rl_exclude') === '1') return;
+
+      var day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul' }).format(new Date()); // YYYY-MM-DD
+      function hit(metric) {
+        var url = API + metric + '-' + day;
+        try { fetch(url, { mode: 'cors', keepalive: true }).catch(function () {}); } catch (e) {}
+      }
+
+      hit('view');
+      if (get('rl_visit_' + day) !== '1') { set('rl_visit_' + day, '1'); hit('visit'); }
+      document.addEventListener('click', function (e) {
+        if (e.target.closest && e.target.closest('.maps a')) hit('action');
+      });
+    })();
+  </script>
 </body>
 </html>
