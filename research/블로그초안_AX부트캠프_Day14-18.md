@@ -526,3 +526,5 @@ DAY 18
 | 수업 자료 PDF (L.L.M Academy D14 · D15 · D16 · D17 · D18 + 크리에이티브 피치덱 교안) | 내 PC `CJ AX/4주차` | 2026-12-07 |
 | 팀 레포 AXC_team5 – 김지민 폴더 (spec · market · mvp) | `AXC_team5/김지민/` | 2026-12-07 |
 | 팀 레포 AXC_team5 – 공용 폴더 (spec · market · mvp · pitch · readme.md) | `AXC_team5/` | 2026-12-07 |
+| 팀 레포 AXC_team5 – mvp/mvp.md (추천 코스 · 나만의 코스), spec/spec.md (온라인 먼저 → 오프라인) | https://github.com/starlike2you/AXC_team5 | 2026-12-09 |
+| 노션 Day 17 – 오프라인 → 온라인 전환 · 맞춤 코스 · 추천 가게 | https://app.notion.com/p/42be66042a9a81838fecfa99699e8d52 | 2026-12-09 |
