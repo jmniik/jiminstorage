@@ -72,7 +72,7 @@ def add(buf, sig, t, gain=1.0, pan=0.0):
 def pluck(freq, dur, bright=0.5, damp=0.996):
     """Karplus-Strong 줄 뜯는 소리"""
     n = int(dur * SR)
-    p = max(2, int(round(SR / freq)))
+    p = max(2, int(round(SR / freq - 0.5)))   # 필터 지연 0.5샘플 보정 (음정 맞춤)
     burst = rng.uniform(-1, 1, p)
     burst = lp(np.concatenate([burst, np.zeros(8)]), 1500 + 6000 * bright)[:p]
     x = np.zeros(n)
@@ -150,6 +150,29 @@ def sfx_boing():
     f = 180 + 520 * (1 - np.exp(-t / 0.12)) + 25 * np.sin(2 * np.pi * 18 * t)
     y = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t / 0.15) * np.minimum(1, t / 0.005)
     return lp(y, 2500)
+
+
+def brass(m, dur, vel=1.0):
+    """금관 느낌 화음 소리: 살짝 어긋난 톱니파 3개 + 소리가 열리는 필터"""
+    t = np.arange(int(dur * SR)) / SR
+    f0 = hz(m) * (1 + 0.004 * np.sin(2 * np.pi * 5.5 * t) * np.minimum(1, t / 0.3))
+    y = np.zeros_like(t)
+    for det in (-0.006, 0.0, 0.006):
+        ph = 2 * np.pi * np.cumsum(f0 * (1 + det)) / SR
+        for k in range(1, int(7000 / hz(m)) + 1):
+            y += np.sin(k * ph) / k
+    dark, bright = lp(y, 900), lp(y, 4500)
+    open_ = np.minimum(1, t / 0.05) * np.exp(-t / 0.5)
+    y = dark * (1 - open_) + bright * open_
+    env = np.minimum(1, t / 0.015) * (0.75 + 0.25 * np.exp(-t / 0.08))
+    rel = min(len(t), int(0.25 * SR))
+    env[-rel:] *= np.linspace(1, 0, rel)
+    return y * env * vel / 3
+
+
+def cymbal():
+    t = np.arange(int(1.6 * SR)) / SR
+    return hp(rng.uniform(-1, 1, len(t)), 5000) * np.exp(-t / 0.45) * np.minimum(1, t / 0.003)
 
 
 def sfx_slap():
@@ -246,8 +269,12 @@ def effects():
     add(s, sfx_boing(), T4 + 0.9, 0.4)                      # 점프
     add(s, sfx_whoosh(0.35, up=True), T4 + 1.35, 0.3)       # 포스터 날아감
     add(s, sfx_slap(), T5, 0.9)                             # 딱!
-    for j, n_ in enumerate([84, 88, 91, 96]):               # 반짝
-        add(s, glock(n_, 1.0, 0.35), T5 + 0.08 + j * 0.06, pan=-0.3 + 0.2 * j)
+    # 짜잔! — '짜'(G 화음, 짧게) → '잔'(C 화음, 길게) + 심벌
+    for j, n_ in enumerate([55, 59, 62, 67]):
+        add(s, brass(n_, 0.16, 0.8), T5 - 0.2 + j * 0.004, 0.32, pan=-0.3 + 0.2 * j)
+    for j, n_ in enumerate([48, 60, 64, 67, 72]):
+        add(s, brass(n_, 1.3, 1.0), T5 + j * 0.004, 0.32, pan=-0.3 + 0.15 * j)
+    add(s, cymbal(), T5, 0.35)
     return s
 
 
@@ -262,8 +289,10 @@ def reverb(x, secs=1.3, decay=0.35, wet=0.16):
 
 
 def main():
-    m = music()
-    m = m / np.max(np.abs(m)) * 0.55
+    # 배경음악은 뺌 (인스타 음원 쓰기로 함). 다시 넣으려면 아래 두 줄 살리고 m = 0 지우기
+    # m = music()
+    # m = m / np.max(np.abs(m)) * 0.55
+    m = 0
     s = effects()
     s = s / np.max(np.abs(s)) * 0.75
     mix = reverb(m + s)
