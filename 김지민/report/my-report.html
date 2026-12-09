@@ -102,7 +102,7 @@
 
     .source { margin-top: 40px; color: var(--muted); font-size: .84rem; line-height: 1.7; }
     .source h2 { font-size: 1.05rem; margin-top: 0; }
-    .source table td, .source table th { font-size: .82rem; font-weight: 500; white-space: normal; }
+    .source table td, .source table th { font-size: .82rem; font-weight: 500; white-space: normal; text-align: left; }
     .source table td:first-child { font-weight: 700; }
 
     @media (max-width: 760px) {
@@ -145,7 +145,7 @@
 
     <section>
       <h2>전체 퍼널</h2>
-      <p class="sub">노출 → 방문 → 코스 살펴봄 → 지도 클릭. 단계 사이 숫자는 다음 단계로 넘어간 비율이고, 빨간 줄이 가장 많이 빠지는 구간이야.</p>
+      <p class="sub">노출 → 방문 → 코스 살펴봄 → 지도 클릭. 단계 사이 숫자는 다음 단계로 넘어간 비율이고, 빨간 줄이 가장 많이 빠지는 구간이야. 노출이 너무 커서 막대 길이는 줄여 그렸어(제곱근 비율), 정확한 값은 오른쪽 숫자로 봐.</p>
       <div class="card"><div class="funnel" id="funnel"></div></div>
     </section>
 
@@ -303,8 +303,8 @@
         { n: '살펴봄', s: '코스·지도', x: T.l, c: 'var(--rose)' },
         { n: '지도 클릭', s: '네이버·카카오', x: T.m, c: 'var(--green)' }
       ];
-      var drops = steps.slice(1).map(function (s, i) { return rate(steps[i + 1].x, i === 0 ? vWithE && T.e : steps[i].x); });
-      drops[0] = rate(vWithE, T.e);
+      // 단계 사이 넘어간 비율 (노출→방문은 노출을 아는 링크의 방문만)
+      var drops = [rate(vWithE, T.e), rate(T.l, T.v), rate(T.m, T.l)];
       var worst = 0; drops.forEach(function (r, i) { if (r !== null && r < drops[worst]) worst = i; });
       var fEl = document.getElementById('funnel');
       steps.forEach(function (s, i) {
