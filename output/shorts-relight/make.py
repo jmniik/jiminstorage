@@ -165,8 +165,8 @@ def puffs(dst, cx, foot, k, t):
     for i in range(8):
         ph = (t * 2.2 + i / 8) % 1
         side = -1 if i % 2 else 1
-        x = cx + side * (150 + 260 * ph) * s
-        y = foot - (40 + 380 * ph) * s
+        x = cx + side * (190 + 300 * ph) * s
+        y = foot - (140 + 520 * ph) * s
         r = (30 + 55 * ph) * s * (1 - 0.35 * ph)
         if r < 4:
             continue
@@ -188,8 +188,8 @@ def dududu(dst, cx, top, k, u):
         DU_CACHE[size] = g
     g = DU_CACHE[size]
     n = min(6, 1 + int(u * 10))
-    span = 1.9
-    rad = size * 3.1
+    span = 1.45
+    rad = size * 3.9
     for i in range(n):
         a = -math.pi / 2 + (i - 2.5) * span / 5
         jx = 6 * s * math.sin(u * 50 + i * 2)
@@ -264,7 +264,7 @@ def frame(t):
         puffs(im, cx, foot, k, t)
         shadow(im, cx, foot, 200 * k / NEAR_K * 2)
         paste_foot(im, up(YWALK[fi], k), cx, foot + bob)
-        dududu(im, cx, foot - h - 40, k, t - T1)
+        dududu(im, cx, foot - h - 40 - 60 * k / NEAR_K, k, t - T1)
         return im
 
     if t < T3:  # 3 가까이서 말하기
