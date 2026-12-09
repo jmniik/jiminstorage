@@ -20,18 +20,23 @@ HERE = Path(__file__).resolve().parent
 IMG = HERE.parents[1] / "design" / "relight-v2" / "img"
 W, H, FPS, DUR = 1080, 1920, 30, 16.0
 FFMPEG = r"C:\Users\LGPC\AppData\Local\Microsoft\WinGet\Packages\Gyan.FFmpeg_Microsoft.Winget.Source_8wekyb3d8bbwe\ffmpeg-9.1-full_build\bin\ffmpeg.exe"
-FONT_BYTES = Path("C:/Users/LGPC/AppData/Local/Microsoft/Windows/Fonts/(TTF)GmarketSansTTFBold.ttf").read_bytes()
+_FD = "C:/Users/LGPC/AppData/Local/Microsoft/Windows/Fonts/"
+FONT_BYTES = {
+    "gmarket": Path(_FD + "(TTF)GmarketSansTTFBold.ttf").read_bytes(),
+    "pretendard": Path(_FD + "Pretendard-Bold.otf").read_bytes(),   # 생각 말풍선
+    "tteok": (HERE / "fonts" / "떡상체.ttf").read_bytes(),            # 리온 대사
+}
 INK = (10, 10, 24)
 BGC = (255, 255, 255, 255)
 S = json.loads((HERE / "script.json").read_text(encoding="utf-8"))
 
-T1, T2, T3, T4, T5 = 4.6, 6.6, 9.6, 11.4, 12.8  # 장면 경계
+T1, T2, T3, T4, T5 = 4.6, 6.6, 9.6, 10.8, 12.5  # 장면 경계
 NEAR_FOOT = 1640      # 가까이 왔을 때 발 위치
 NEAR_K = 2.6          # 가까이 왔을 때 배율 (270x360 원본 기준)
 
 
-def font(n):
-    return ImageFont.truetype(io.BytesIO(FONT_BYTES), n)
+def font(n, which="gmarket"):
+    return ImageFont.truetype(io.BytesIO(FONT_BYTES[which]), n)
 
 
 def sheet(name, fw):
@@ -72,11 +77,15 @@ YIDLE = Image.open(IMG / "yellow-idle.png").convert("RGBA")
 POSTER = Image.open(HERE / "poster.png").convert("RGBA")
 PW, PH = W, round(POSTER.height * W / POSTER.width)          # 1080 x 1528
 POSTER_FIT = POSTER.resize((PW, PH), Image.LANCZOS)
+# 마지막 화면 꽉 채우기: 포스터는 자르지 않고, 위는 포스터 하늘색, 아래는 맨 아랫줄(잔디·길)을 늘려 이어 붙임
+POSTER_FULL = Image.new("RGBA", (W, H), POSTER_FIT.getpixel((W // 2, 2)))
+POSTER_FULL.alpha_composite(POSTER_FIT.crop((0, PH - 1, W, PH)).resize((W, H - (H - PH) // 2 - PH + 1)), (0, (H - PH) // 2 + PH - 1))
+POSTER_FULL.alpha_composite(POSTER_FIT, (0, (H - PH) // 2))
 PY = (H - PH) // 2
 
 
-def text_img(txt, size, fill=INK, spacing=16):
-    f = font(size)
+def text_img(txt, size, fill=INK, spacing=16, which="gmarket"):
+    f = font(size, which)
     tmp = ImageDraw.Draw(Image.new("RGBA", (1, 1)))
     b = tmp.multiline_textbbox((0, 0), txt, font=f, spacing=spacing, align="center")
     b = [math.floor(b[0]), math.floor(b[1]), math.ceil(b[2]), math.ceil(b[3])]
@@ -87,7 +96,7 @@ def text_img(txt, size, fill=INK, spacing=16):
 
 def burst(txt, seed):
     """레퍼런스 같은 집중선 타원 말풍선 — 글 크기에 맞춰 타원 크기 결정"""
-    t = text_img(txt, 44)
+    t = text_img(txt, 46, which="pretendard")
     rx, ry = t.width / 2 + 95, t.height / 2 + 75
     pad = 70
     im = Image.new("RGBA", (int(2 * (rx + pad)), int(2 * (ry + pad))))
@@ -229,7 +238,7 @@ UPRIGHT = [(0, PY), (W, PY), (W, PY + PH), (0, PY + PH)]
 
 BURSTS = [burst(t, i) for i, t in enumerate(S["thoughts"])]
 BURST_POS = [(470, 360, 0.15), (600, 720, 1.25), (440, 1080, 2.35), (610, 1440, 3.45)]
-SPEECH = speech(S["rion"])
+RION_TEXT = text_img(S["rion"], 80, spacing=26, which="tteok")   # 말풍선 없이 글자만
 
 
 def lying_poster(im):
@@ -238,92 +247,124 @@ def lying_poster(im):
 
 
 # ------------------------------------------------------------ 장면
+JUMP = sheet("yellow-jump.png", 334)      # 0~11 서기, 12~18 웅크림, 19~29 공중(팔 위로), 30~ 착지
+JK = 1.9                                   # 점프 장면 배율
+JUMP_FOOT = 400                            # 점프 프레임 안 발 위치(px)
+HELD_W = 380
+HELD = POSTER.resize((HELD_W, round(POSTER.height * HELD_W / POSTER.width)), Image.LANCZOS)
+GROUND = 1760                              # 점프 장면 바닥
+
+
+def jump_sprite(i):
+    return up(JUMP[i], JK)
+
+
+def draw_jumper(im, i, foot):
+    spr = jump_sprite(i)
+    im.alpha_composite(spr, (int(W / 2 - spr.width / 2), int(foot - JUMP_FOOT * JK)))
+    return foot - JUMP_FOOT * JK + 20 * JK   # 머리 꼭대기 근처 y
+
+
+def held_quad(top_y, tilt):
+    """머리 위에 든 포스터의 네 꼭짓점"""
+    w, h = HELD.width, HELD.height
+    cx, cy = W / 2, top_y - h / 2 + 30
+    pts = [(-w / 2, -h / 2), (w / 2, -h / 2), (w / 2, h / 2), (-w / 2, h / 2)]
+    return [(cx + x * math.cos(tilt) - y * math.sin(tilt), cy + x * math.sin(tilt) + y * math.cos(tilt)) for x, y in pts]
+
+
 def frame(t):
     im = Image.new("RGBA", (W, H), BGC)
 
-    if t < T1:  # 1 생각 말풍선
+    if t < T1:  # 1 생각 말풍선 (움직임 없이 하나씩 등장)
         for b, (x, y, t0) in zip(BURSTS, BURST_POS):
             if t >= t0:
-                k = pop((t - t0) / 0.35)
-                jit = 3 * math.sin(t * 40 + x)
-                paste_c(im, up(b, k) if k != 1 else b, x + jit, y)
+                paste_c(im, b, x, y)
         return im
 
-    if t < T2:  # 2 멀리서 우다다다
+    if t < T2:  # 2 멀리서 빨리 뛰어옴
         u = (t - T1) / (T2 - T1)
         e = ease_in(u) * 0.6 + u * 0.4
         k = 0.35 + (NEAR_K - 0.35) * e
         foot = 820 + (NEAR_FOOT - 820) * e
-        fi = int((t - T1) * FPS * 2) % len(YWALK)      # 두 배속 = 뛰는 느낌
+        fi = int((t - T1) * FPS * 2) % len(YWALK)      # 두 배속
         bob = -abs(math.sin((t - T1) * 28)) * 18 * k / NEAR_K
         cx = W / 2 + 14 * math.sin((t - T1) * 14) * k / NEAR_K
-        lying_poster(im)
         h = 360 * k
-        mid = foot - h / 2
-        speed_lines(im, cx, mid, h * 0.62, t)
-        puffs(im, cx, foot, k, t)
+        speed_lines(im, cx, foot - h / 2, h * 0.62, t)
         shadow(im, cx, foot, 200 * k / NEAR_K * 2)
         paste_foot(im, up(YWALK[fi], k), cx, foot + bob)
-        dududu(im, cx, foot - h - 40 - 60 * k / NEAR_K, k, t - T1)
         return im
 
-    if t < T3:  # 3 가까이서 말하기
+    if t < T3:  # 3 가까이서 말하기 (말풍선 고정)
         u = t - T2
-        lying_poster(im)
         shadow(im, W / 2, NEAR_FOOT, 400)
         breathe = 1 + 0.015 * math.sin(u * 5)
-        spr = up(YIDLE, NEAR_K * breathe)
-        paste_foot(im, spr, W / 2, NEAR_FOOT)
+        paste_foot(im, up(YIDLE, NEAR_K * breathe), W / 2, NEAR_FOOT)
         if u > 0.2:
-            k = pop((u - 0.2) / 0.3)
-            paste_c(im, up(SPEECH, k) if k != 1 else SPEECH, W / 2, 560)
+            paste_c(im, RION_TEXT, W / 2, 520)
         return im
 
-    if t < T4:  # 4 아래로 뚜벅뚜벅
+    if t < T4:  # 4 아래로 뚜벅뚜벅 → 화면 밖
         u = (t - T3) / (T4 - T3)
         e = ease_in(u)
         k = NEAR_K + 1.4 * e
         foot = NEAR_FOOT + (H + 360 * 4 + 40 - NEAR_FOOT) * e
         fi = int((t - T3) * FPS) % len(YWALK)
-        lying_poster(im)
         step = -abs(math.sin((t - T3) * 9)) * 22
         paste_foot(im, up(YWALK[fi], k), W / 2, foot + step)
         return im
 
-    if t < T5:  # 5 포스터 집어 올리기
-        u = (t - T5 + (T5 - T4)) / (T5 - T4)
-        e = ease(u)
-        lift = math.sin(min(1, u) * math.pi) * 120           # 들어 올리는 호
-        tilt = math.sin(min(1, u) * math.pi) * 0.12          # 살짝 기울기
-        quad = []
-        for (lx, ly), (ux, uy) in zip(LYING, UPRIGHT):
-            x, y = lx + (ux - lx) * e, ly + (uy - ly) * e - lift
-            dx, dy = x - W / 2, y - H / 2
-            quad.append((W / 2 + dx * math.cos(tilt) - dy * math.sin(tilt),
-                         H / 2 + dx * math.sin(tilt) + dy * math.cos(tilt)))
-        if u < 0.15:
-            shadow(im, 540, 1890, 560)
-        warp_poster(im, quad)
+    if t < T5:  # 5 포스터 주워 들고 올라옴 → 웅크림 → 점프 → 포스터 날려 붙이기
+        u = t - T4
+        a, b, c = 0.5, 0.9, 1.4          # 올라옴 / 웅크림 / 점프 끝
+        if u < a:                         # 아래에서 포스터 들고 쑥 올라옴
+            foot = H + 820 - (H + 820 - GROUND) * ease(u / a)
+            top = draw_jumper(im, 23, foot)
+            warp_poster(im, held_quad(top, 0.06 * math.sin(u * 14)))
+        elif u < b:                       # 웅크림
+            fi = 12 + min(6, int((u - a) / (b - a) * 7))
+            shadow(im, W / 2, GROUND, 420)
+            top = draw_jumper(im, fi, GROUND)
+            warp_poster(im, held_quad(top + 10, 0))
+        elif u < c:                       # 점프
+            v = (u - b) / (c - b)
+            fi = 19 + min(10, int(v * 11))
+            foot = GROUND - 420 * ease(v)
+            shadow(im, W / 2, GROUND, 420 * (1 - 0.5 * v))
+            top = draw_jumper(im, fi, foot)
+            warp_poster(im, held_quad(top, -0.05 * v))
+        else:                             # 포스터는 날아가 붙고, 리온은 아래로 떨어짐
+            v = (u - c) / (T5 - T4 - c)
+            foot = GROUND - 420 + (H + 900 - GROUND + 420) * ease_in(v)
+            top = draw_jumper(im, 27 + min(2, int(v * 3)), foot)
+            start = held_quad(GROUND - 420 - JUMP_FOOT * JK + 20 * JK, -0.05)
+            e = ease(v)
+            tilt = -0.05 + 0.05 * e
+            quad = []
+            for (sx, sy), (ux, uy) in zip(start, UPRIGHT):
+                quad.append((sx + (ux - sx) * e, sy + (uy - sy) * e))
+            warp_poster(im, quad)
         return im
 
-    # 6 포스터 딱!
+    # 6 포스터 딱! (화면 꽉 차게)
     u = t - T5
-    k = 1 + 0.08 * math.exp(-u * 10) * math.cos(u * 40)     # 딱 하고 튕김
-    sx = 10 * math.exp(-u * 14) * math.sin(u * 90)           # 흔들림
-    pw, ph = int(PW * k), int(PH * k)
-    p = POSTER_FIT.resize((pw, ph), Image.LANCZOS) if k != 1 else POSTER_FIT
-    sh = Image.new("RGBA", (pw, ph), (0, 0, 0, 50))
-    im.alpha_composite(sh, (int(W / 2 - pw / 2 + sx + 12), int(H / 2 - ph / 2 + 16)))
-    im.alpha_composite(p, (int(W / 2 - pw / 2 + sx), int(H / 2 - ph / 2)))
+    k = 1 + 0.05 * math.exp(-u * 10) * abs(math.cos(u * 40))   # 딱 하고 튕김 (작아지지 않게)
+    sx = 12 * math.exp(-u * 14) * math.sin(u * 90)              # 흔들림
+    if k > 1.0005 or abs(sx) > 0.5:
+        fw, fh = int(W * k), int(H * k)
+        big = POSTER_FULL.resize((fw, fh), Image.LANCZOS)
+        im = big.crop((int((fw - W) / 2 - sx), (fh - H) // 2, int((fw - W) / 2 - sx) + W, (fh - H) // 2 + H))
+    else:
+        im = POSTER_FULL.copy()
     if u < 0.18:
-        a = int(200 * (1 - u / 0.18))
-        im.alpha_composite(Image.new("RGBA", (W, H), (255, 255, 255, a)))
+        im.alpha_composite(Image.new("RGBA", (W, H), (255, 255, 255, int(200 * (1 - u / 0.18)))))
     return im
 
 
 def main():
     if "--preview" in sys.argv:
-        ts = [4.2, 5.4, 6.5, 8.5, 10.6, 12.1, 14.0]
+        ts = [4.2, 6.2, 8.5, 10.5, 11.1, 11.5, 12.0, 12.35, 14.0]
         for i, t in enumerate(ts):
             frame(t).convert("RGB").save(HERE / f"preview_{i + 1}.png")
         ims = [Image.open(HERE / f"preview_{i + 1}.png").resize((270, 480)) for i in range(len(ts))]
