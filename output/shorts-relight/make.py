@@ -24,7 +24,7 @@ _FD = "C:/Users/LGPC/AppData/Local/Microsoft/Windows/Fonts/"
 FONT_BYTES = {
     "gmarket": Path(_FD + "(TTF)GmarketSansTTFBold.ttf").read_bytes(),
     "pretendard": Path(_FD + "Pretendard-Bold.otf").read_bytes(),   # 생각 말풍선
-    "tteok": (HERE / "fonts" / "떡상체.ttf").read_bytes(),            # 리온 대사
+    "dazel": (HERE / "fonts" / "dazelDS15.ttf").read_bytes(),         # 리온 대사 (다젤 DS15)
 }
 INK = (10, 10, 24)
 BGC = (255, 255, 255, 255)
@@ -153,18 +153,21 @@ def dust(dst, cx, foot, k, t, seed):
 
 
 def speed_lines(dst, cx, cy, r, t):
-    """캐릭터 둘레로 퍼지는 짧은 선 (프레임마다 깜빡)"""
+    """만화 집중선: 화면 가장자리에서 캐릭터 쪽으로 가늘어지며 모이는 선. 가운데(r 안쪽)는 비움"""
     d = ImageDraw.Draw(dst)
-    rnd = random.Random(int(t * 15))          # 1초에 15번 바뀜
-    for i in range(16):
-        a = -math.pi / 2 + (i - 7.5) * 0.24 + rnd.uniform(-0.05, 0.05)
-        if abs(math.cos(a)) < 0.25 and math.sin(a) < 0:   # 머리 바로 위는 글자 자리
+    rnd = random.Random(int(t * 12))          # 1초에 12번 바뀜
+    far = math.hypot(W, H)
+    n = 110
+    for i in range(n):
+        a = 2 * math.pi * i / n + rnd.uniform(-0.02, 0.02)
+        if rnd.random() < 0.25:
             continue
-        r0 = r * rnd.uniform(1.0, 1.15)
-        ln = r * rnd.uniform(0.18, 0.32)
-        x0, y0 = cx + math.cos(a) * r0, cy + math.sin(a) * r0
-        x1, y1 = cx + math.cos(a) * (r0 + ln), cy + math.sin(a) * (r0 + ln)
-        d.line((x0, y0, x1, y1), fill=INK, width=max(3, int(r / 60)))
+        inner = max(r * 1.05, 280) * rnd.uniform(1.0, 1.55)
+        w = rnd.uniform(3, 12)
+        ex, ey = math.cos(a), math.sin(a)
+        nx, ny = -ey, ex
+        ox, oy = cx + ex * far, cy + ey * far
+        d.polygon([(cx + ex * inner, cy + ey * inner), (ox + nx * w, oy + ny * w), (ox - nx * w, oy - ny * w)], fill=INK)
 
 
 def puffs(dst, cx, foot, k, t):
@@ -234,15 +237,18 @@ def warp_poster(dst, quad):
 
 # 바닥에 누운 포스터 (원근)
 LYING = [(372, 1650), (708, 1650), (790, 1880), (290, 1880)]
-UPRIGHT = [(0, PY), (W, PY), (W, PY + PH), (0, PY + PH)]
+FW = 860                                   # 마지막 포스터 폭 (좌우 110px 여백)
+FH = round(POSTER.height * FW / POSTER.width)
+FX, FY = (W - FW) // 2, (H - FH) // 2
+POSTER_FINAL = POSTER.resize((FW, FH), Image.LANCZOS)
+UPRIGHT = [(FX, FY), (FX + FW, FY), (FX + FW, FY + FH), (FX, FY + FH)]
 
 BURSTS = [burst(t, i) for i, t in enumerate(S["thoughts"])]
 BURST_POS = [(470, 360, 0.15), (600, 720, 1.25), (440, 1080, 2.35), (610, 1440, 3.45)]
-RION_TEXT = text_img(S["rion"], 80, spacing=26, which="tteok")   # 말풍선 없이 글자만
+RION_TEXT = text_img(S["rion"], 80, spacing=26, which="dazel")   # 말풍선 없이 글자만
 
 
 def lying_poster(im):
-    shadow(im, 540, 1890, 560)
     warp_poster(im, LYING)
 
 
@@ -292,13 +298,11 @@ def frame(t):
         cx = W / 2 + 14 * math.sin((t - T1) * 14) * k / NEAR_K
         h = 360 * k
         speed_lines(im, cx, foot - h / 2, h * 0.62, t)
-        shadow(im, cx, foot, 200 * k / NEAR_K * 2)
         paste_foot(im, up(YWALK[fi], k), cx, foot + bob)
         return im
 
     if t < T3:  # 3 가까이서 말하기 (말풍선 고정)
         u = t - T2
-        shadow(im, W / 2, NEAR_FOOT, 400)
         breathe = 1 + 0.015 * math.sin(u * 5)
         paste_foot(im, up(YIDLE, NEAR_K * breathe), W / 2, NEAR_FOOT)
         if u > 0.2:
@@ -324,14 +328,12 @@ def frame(t):
             warp_poster(im, held_quad(top, 0.06 * math.sin(u * 14)))
         elif u < b:                       # 웅크림
             fi = 12 + min(6, int((u - a) / (b - a) * 7))
-            shadow(im, W / 2, GROUND, 420)
             top = draw_jumper(im, fi, GROUND)
             warp_poster(im, held_quad(top + 10, 0))
         elif u < c:                       # 점프
             v = (u - b) / (c - b)
             fi = 19 + min(10, int(v * 11))
             foot = GROUND - 420 * ease(v)
-            shadow(im, W / 2, GROUND, 420 * (1 - 0.5 * v))
             top = draw_jumper(im, fi, foot)
             warp_poster(im, held_quad(top, -0.05 * v))
         else:                             # 포스터는 날아가 붙고, 리온은 아래로 떨어짐
@@ -347,16 +349,13 @@ def frame(t):
             warp_poster(im, quad)
         return im
 
-    # 6 포스터 딱! (화면 꽉 차게)
+    # 6 포스터 딱! (원래 비율, 흰 배경에 사방 여백)
     u = t - T5
-    k = 1 + 0.05 * math.exp(-u * 10) * abs(math.cos(u * 40))   # 딱 하고 튕김 (작아지지 않게)
+    k = 1 + 0.06 * math.exp(-u * 10) * abs(math.cos(u * 40))   # 딱 하고 튕김
     sx = 12 * math.exp(-u * 14) * math.sin(u * 90)              # 흔들림
-    if k > 1.0005 or abs(sx) > 0.5:
-        fw, fh = int(W * k), int(H * k)
-        big = POSTER_FULL.resize((fw, fh), Image.LANCZOS)
-        im = big.crop((int((fw - W) / 2 - sx), (fh - H) // 2, int((fw - W) / 2 - sx) + W, (fh - H) // 2 + H))
-    else:
-        im = POSTER_FULL.copy()
+    pw, ph = int(FW * k), int(FH * k)
+    p = POSTER_FINAL.resize((pw, ph), Image.LANCZOS) if k > 1.0005 else POSTER_FINAL
+    im.alpha_composite(p, (int(W / 2 - pw / 2 + sx), int(H / 2 - ph / 2)))
     if u < 0.18:
         im.alpha_composite(Image.new("RGBA", (W, H), (255, 255, 255, int(200 * (1 - u / 0.18)))))
     return im
