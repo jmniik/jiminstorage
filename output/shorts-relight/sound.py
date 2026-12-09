@@ -175,6 +175,14 @@ def cymbal():
     return hp(rng.uniform(-1, 1, len(t)), 5000) * np.exp(-t / 0.45) * np.minimum(1, t / 0.003)
 
 
+def marimba(m, dur=0.6):
+    """나무 건반 소리: 기음 + 4배음, 빨리 사라짐"""
+    t = np.arange(int(dur * SR)) / SR
+    f = hz(m)
+    y = np.sin(2 * np.pi * f * t) * np.exp(-t / 0.18) + 0.25 * np.sin(2 * np.pi * f * 3.9 * t) * np.exp(-t / 0.03)
+    return y * np.minimum(1, t / 0.002)
+
+
 def sfx_slap():
     """포스터 '딱!' — 종이 치는 소리 + 낮은 쿵"""
     t = np.arange(int(0.25 * SR)) / SR
@@ -258,9 +266,12 @@ def effects():
     t = T1  # 달려옴: 빠른 발소리, 가까워질수록 크게
     while t < T2 - 0.05:
         u = (t - T1) / (T2 - T1)
-        add(s, sfx_step(0.15 + 0.6 * u), t + hum(0.008), pan=0.15 * (-1) ** int(t * 11))
+        add(s, sfx_step(0.5 + 0.7 * u), t + hum(0.008), 1.8, pan=0.15 * (-1) ** int(t * 11))
         t += 0.095
-    add(s, sfx_whoosh(T2 - T1, up=True), T1, 0.12)
+    add(s, sfx_whoosh(T2 - T1, up=True), T1, 0.35)
+    # 리온 자막 등장 (T2 + 0.2초): 마림바 느낌 '뾰롱' 두 음 (솔 → 도)
+    for j, n_ in enumerate([79, 84]):
+        add(s, marimba(n_), T2 + 0.2 + j * 0.09, 0.4, pan=-0.1 + 0.2 * j)
     t = T3 + 0.15  # 걸어 나감: 느린 발소리
     while t < T4:
         add(s, sfx_step(0.6, 120), t)
@@ -301,11 +312,11 @@ def main():
     mix[: int(0.01 * SR)] *= np.linspace(0, 1, int(0.01 * SR))[:, None]
     mix = np.tanh(mix * 1.1) / np.tanh(1.1)     # 살짝 눌러서 자연스럽게
     mix = mix / np.max(np.abs(mix)) * 0.89       # 최고 -1dB
-    wav = HERE / "sound.wav"
+    wav = Path(__import__("tempfile").gettempdir()) / "rion_sound.wav"   # OneDrive가 파일 잡고 있을 때가 있어서 임시 폴더에 씀
     wavfile.write(wav, SR, (mix * 32767).astype(np.int16))
     out = HERE / "rion_shorts_final.mp4"
-    subprocess.run([FFMPEG, "-y", "-loglevel", "error", "-i", str(HERE / "rion_shorts.mp4"), "-i", str(wav),
-                    "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", str(out)],
+    subprocess.run([FFMPEG, "-y", "-loglevel", "error", "-i", "rion_shorts.mp4", "-i", str(wav),
+                    "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", out.name], cwd=HERE,
                    check=True)
     print("saved", wav, out)
 
