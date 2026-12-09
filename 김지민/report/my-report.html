@@ -39,6 +39,17 @@
     .card { background: var(--card); border: 1px solid var(--rule); border-radius: 16px; padding: 20px; }
     .card.table { padding: 0; overflow-x: auto; }
 
+    /* 결론 */
+    .conclusion { margin-top: 24px; padding: 20px 22px; background: var(--card); border: 2px solid var(--navy); border-radius: 16px; }
+    .conclusion .tag { margin: 0 0 6px; color: var(--gold); font-size: .8rem; font-weight: 800; }
+    .conclusion #conclusion { margin: 0; font-size: clamp(1.05rem, 2.6vw, 1.3rem); font-weight: 800; line-height: 1.55; letter-spacing: -.02em; }
+
+    /* 다음에 할 것 */
+    .todo { margin: 0; padding-left: 22px; display: grid; gap: 14px; }
+    .todo li { line-height: 1.6; font-size: .94rem; }
+    .todo li b { display: block; font-size: 1rem; }
+    .todo li span { color: var(--muted); font-size: .86rem; }
+
     /* 큰 숫자 */
     .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 24px; }
     .kpi { background: var(--card); border: 1px solid var(--rule); border-radius: 16px; padding: 18px; }
@@ -135,6 +146,11 @@
   </header>
 
   <main class="wrap">
+    <section class="conclusion" aria-label="결론">
+      <p class="tag">결론</p>
+      <p id="conclusion"></p>
+    </section>
+
     <section aria-label="핵심 숫자">
       <div class="kpis" id="kpis"></div>
       <div class="insights">
@@ -204,6 +220,12 @@
           <tfoot id="fDays"></tfoot>
         </table>
       </div>
+    </section>
+
+    <section>
+      <h2>다음에 할 것</h2>
+      <p class="sub">위 숫자에서 자동으로 뽑은 순서야. 위에서부터 하면 돼.</p>
+      <div class="card"><ol class="todo" id="todo"></ol></div>
     </section>
 
     <section class="source">
@@ -431,6 +453,41 @@
       li(['사람이 가장 많이 빠지는 구간은 ', { b: stepNames[worst] }, ' (' + drops[worst].toFixed(1) + '%만 넘어감).']);
       var best = DAYS.slice().sort(function (a, b) { return byDay[b].v - byDay[a].v; })[0];
       li(['방문이 가장 많았던 날은 ', { b: label(best) }, ' (' + num(byDay[best].v) + '명).']);
+
+      // ── 결론 한 문장
+      var fix = ['홍보글에서 사이트로 넘어오게 만드는 것', '들어온 사람이 코스를 펼쳐 보게 만드는 것', '코스를 본 사람이 지도까지 누르게 만드는 것'][worst];
+      document.getElementById('conclusion').textContent =
+        DAYS.length + '일 동안 ' + num(T.v) + '명이 와서 ' + pct(T.m, T.v) + '가 지도까지 눌렀지만, ' +
+        stepNames[worst] + '에서 ' + drops[worst].toFixed(1) + '%만 넘어와 ' + fix + '이 1순위야.';
+
+      // ── 다음에 할 것
+      var todo = document.getElementById('todo');
+      function task(title, why) { var e = el('li'); e.appendChild(el('b', title)); e.appendChild(el('span', why)); todo.appendChild(e); }
+      // 1) 가장 많이 빠지는 구간 고치기
+      var withE = LINKS.filter(function (l) { return byLink[l.id].hasE && byLink[l.id].e; })
+        .map(function (l) { return { l: l, r: rate(byLink[l.id].v, byLink[l.id].e) }; })
+        .sort(function (a, b) { return a.r - b.r; });
+      if (worst === 0 && withE.length) {
+        var lo = withE[0], hi = withE[withE.length - 1];
+        task(linkName(lo.l) + ' 홍보글의 링크 위치·문구 바꾸기',
+          '노출 → 방문이 ' + lo.r.toFixed(1) + '%로 가장 낮아. 가장 높은 ' + linkName(hi.l) + '(' + hi.r.toFixed(1) + '%)의 문구·링크 배치를 참고해서 바꿔 보고 다음 주에 비교.');
+      } else if (worst === 1) {
+        task('첫 화면에서 코스 펼치기 유도하기', '방문 → 살펴봄이 ' + drops[1].toFixed(1) + '%로 가장 낮아. 코스 보기 버튼을 더 눈에 띄게.');
+      } else {
+        task('지도 버튼 눈에 띄게 하기', '살펴봄 → 지도 클릭이 ' + drops[2].toFixed(1) + '%로 가장 낮아. 버튼 크기·문구를 바꿔 보기.');
+      }
+      // 2) 전환율 좋은 링크에 더 쓰기
+      if (conv.length) {
+        var c0 = conv[0];
+        task(linkName(c0.l) + ' 비중 늘리기',
+          '방문 → 지도 전환율 ' + c0.r.toFixed(1) + '%로 가장 높아 (평균 ' + avgConv.toFixed(1) + '%). 사람 수는 ' + num(byLink[c0.l.id].v) + '명이라, 같은 방식 홍보를 더 해서 비율이 유지되는지 확인.');
+      }
+      // 3) 방문 많았던 날 원인 기록
+      task(label(best) + '에 뭘 올렸는지 기록하기',
+        '방문이 ' + num(byDay[best].v) + '명으로 가장 많았어. 그날 올린 홍보글·시간을 적어 두면 다음 홍보 때 따라 할 수 있어.');
+      // 4) 진짜 숫자로 바꾸기
+      task('배포 후 진짜 숫자로 바꾸기',
+        'relight-v0.vercel.app에 새 버전을 배포하고 admin.html의 FUNNEL_START를 배포일로 맞춘 뒤, 1주 지나면 이 파일의 DATA를 admin 숫자로 교체.');
     })();
   </script>
 </body>
