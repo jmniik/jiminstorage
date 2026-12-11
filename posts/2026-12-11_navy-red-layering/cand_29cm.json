@@ -1,0 +1,191 @@
+{
+  "site": "29CM",
+  "items": {
+    "knit": [
+      {
+        "brand": "위드아웃썸머",
+        "name": "Merino v-neck knit_navy",
+        "price": 92570,
+        "url": "https://www.29cm.co.kr/products/4322873",
+        "image": "https://img.29cm.co.kr/item/202610/11f1d10de9ea91678381191df7eeed3f.jpg?format=webp&width=700",
+        "reviews": 6,
+        "product_hearts": 540,
+        "brand_hearts": 68000,
+        "color": "네이비",
+        "fit": "스탠더드 기장, 중간 깊이 브이넥",
+        "material": "상품명 메리노, 혼용률 미확인",
+        "basis": "네이비 옵션 품절 표시 없음, 원본 겉감은 사진으로 판단",
+        "similarity": null,
+        "sold_out": false,
+        "brand_url": "https://www.29cm.co.kr/store/brand/24940"
+      }
+    ],
+    "inner": [],
+    "pants": [],
+    "shoes": []
+  },
+  "provisional": {
+    "knit": [
+      {
+        "brand": "유라고",
+        "name": "Washable V-neck knit_6colors · Dark navy",
+        "price": 47990,
+        "url": "https://www.29cm.co.kr/products/2801298",
+        "image": "",
+        "reviews": 1663,
+        "product_hearts": 52000,
+        "brand_hearts": 174000,
+        "color": "다크 네이비",
+        "fit": "여유 핏/가슴단면 55cm, 총장 59cm",
+        "material": "아크릴 62%, 나일론 20%, PBT 16%, 스판 2%",
+        "basis": "다크 네이비는 공식 상세와 리뷰에 있지만 구매 옵션 재고 및 컬러 제품컷 미확인",
+        "similarity": null,
+        "sold_out": null,
+        "brand_url": "https://www.29cm.co.kr/store/brand/2221"
+      },
+      {
+        "brand": "몽돌",
+        "name": "소프트 코튼 V넥 니트 탑 MDKT127 · Navy",
+        "price": 34560,
+        "url": "https://www.29cm.co.kr/products/3440399",
+        "image": "",
+        "reviews": 348,
+        "product_hearts": 20000,
+        "brand_hearts": 168000,
+        "color": "네이비",
+        "fit": "레글런, 가슴단면 53cm·총장 57cm (LF몰 동일 품번)",
+        "material": "면 100%",
+        "basis": "네이비는 상세와 리뷰에 있지만 구매 옵션 재고 및 컬러 제품컷 미확인",
+        "similarity": null,
+        "sold_out": null,
+        "brand_url": "https://www.29cm.co.kr/store/brand/10654"
+      }
+    ],
+    "inner": [
+      {
+        "brand": "38컴온커먼",
+        "name": "Slim Basic Long Sleeve (Red)",
+        "price": 21700,
+        "url": "https://www.29cm.co.kr/products/4353080",
+        "image": "https://img.29cm.co.kr/item/202611/11f1d6a3a452f799b5d9e593593bf10c.jpg?format=webp&width=700",
+        "reviews": 1,
+        "product_hearts": 10,
+        "brand_hearts": 19000,
+        "color": "레드",
+        "fit": "슬림, 소매 63cm·총장 53cm",
+        "material": "면 58%, 모달 38%, 스판 4%",
+        "basis": "상품과 브랜드 인기도 기준 미충족. 레드 품절 표시 없음",
+        "similarity": null,
+        "sold_out": false,
+        "brand_url": "https://www.29cm.co.kr/store/brand/1528"
+      }
+    ],
+    "pants": [
+      {
+        "brand": "몽돌",
+        "name": "윈터ver) 원 턱 와이드 슬랙스 차콜 MDPT025FWCHARCOAL",
+        "price": 55440,
+        "url": "https://www.29cm.co.kr/products/2851087",
+        "image": "https://img.29cm.co.kr/item/202611/11f1ec7aff9fe4de9861139f8aa97ffc.jpg?format=webp&width=700",
+        "reviews": 684,
+        "product_hearts": 19000,
+        "brand_hearts": 168000,
+        "color": "차콜",
+        "fit": "원 턱 와이드, 겨울 버전",
+        "material": "폴리에스터 87%, 레이온 8%, 폴리우레탄 5%",
+        "basis": "차콜 단일 상품. 사이즈별 재고 확인 필요",
+        "similarity": null,
+        "sold_out": null,
+        "brand_url": "https://www.29cm.co.kr/store/brand/10654"
+      },
+      {
+        "brand": "수아레 우먼",
+        "name": "(우먼)울 투턱 세미 와이드 슬랙스 차콜",
+        "price": 59420,
+        "url": "https://www.29cm.co.kr/products/2898863",
+        "image": "https://img.29cm.co.kr/item/202410/11ef8cfc2081810f85190f068e4da5b7.jpg?format=webp&width=700",
+        "reviews": 109,
+        "product_hearts": 2500,
+        "brand_hearts": 22000,
+        "color": "차콜",
+        "fit": "투턱 세미 와이드, 총장 104.5~105.5cm",
+        "material": "상품명 울, 혼용률 미확인",
+        "basis": "차콜 품절 표시 없음. 동일한 우먼 브랜드 최대 확인치 2.2만. 수아레 메인 별도 브랜드 숍은 26만",
+        "similarity": null,
+        "sold_out": false,
+        "brand_url": "https://www.musinsa.com/brand/suarewomen"
+      },
+      {
+        "brand": "런던다다",
+        "name": "Curved Over Pintuck Slacks, CHARCOAL",
+        "price": 79600,
+        "url": "https://www.29cm.co.kr/products/3754669",
+        "image": "https://img.29cm.co.kr/item/202602/11f110b451a2b004a54055c0d0066287.jpg?format=webp&width=700",
+        "reviews": 97,
+        "product_hearts": 4900,
+        "brand_hearts": null,
+        "color": "다크 차콜(후기 기준)",
+        "fit": "곡선형 와이드, 핀턱",
+        "material": "폴리에스터 96%, 스판 4%",
+        "basis": "차콜 품절 표시 없음. 브랜드 찜 수 확인 필요",
+        "similarity": null,
+        "sold_out": false,
+        "brand_url": "https://www.29cm.co.kr/store/brand/102751"
+      },
+      {
+        "brand": "빠쎄",
+        "name": "스트라이프 밴딩 슬랙스 [차콜]",
+        "price": 49210,
+        "url": "https://www.29cm.co.kr/products/3370259",
+        "image": "https://img.29cm.co.kr/item/202507/11f05be8ed3a0ce7afc013d16d7ac94e.jpg?format=webp&width=700",
+        "reviews": 2,
+        "product_hearts": 68,
+        "brand_hearts": null,
+        "color": "차콜 스트라이프",
+        "fit": "와이드 스트레이트",
+        "material": "혼용률 미확인",
+        "basis": "차콜 품절 표시 없음. 상품 활동 기준 미충족",
+        "similarity": null,
+        "sold_out": false,
+        "brand_url": ""
+      }
+    ],
+    "shoes": [
+      {
+        "brand": "하루타",
+        "name": "여성용 소가죽 페니로퍼-블랙 (HS-304_BLACK)",
+        "price": 145100,
+        "url": "https://www.29cm.co.kr/products/314773",
+        "image": "https://img.29cm.co.kr/item/202609/11f1b25c8b2996d494a3011fb3c0ddd6.jpg?format=webp&width=700",
+        "reviews": 700,
+        "product_hearts": 11000,
+        "brand_hearts": 16000,
+        "color": "블랙",
+        "fit": "클래식 페니로퍼, 낮은 굽 25mm",
+        "material": "상품명 소가죽",
+        "basis": "블랙 품절 표시 없음. 일본 100년 전통 구두 브랜드로 해외 브랜드 예외 적용 가능성은 있으나 전 세계 대중 인지도 예외를 적용하지 않음",
+        "similarity": null,
+        "sold_out": false,
+        "brand_url": "https://www.musinsa.com/brand/haruta?gf=A"
+      },
+      {
+        "brand": "금강",
+        "name": "FAIR LADY 여성 소가죽 셔링 페니 로퍼 FAIPUC6006WF1",
+        "price": 71990,
+        "url": "https://www.29cm.co.kr/products/4143359",
+        "image": "https://img.29cm.co.kr/item/202608/11f196e48e27aad28fdcd1fef70e50fb.jpg?format=webp&width=700",
+        "reviews": 31,
+        "product_hearts": 797,
+        "brand_hearts": 3000,
+        "color": "블랙",
+        "fit": "셔링 페니로퍼",
+        "material": "소가죽",
+        "basis": "브랜드 찜 미달. 사이즈별 재고 미확인",
+        "similarity": null,
+        "sold_out": null,
+        "brand_url": "https://www.29cm.co.kr/store/brand/95626"
+      }
+    ]
+  },
+  "notes": "Ego CLI 연결 실패로 공개 웹의 29CM 상세 및 브랜드 홈을 확인. 단일 색상 상품의 사이즈별 구매 재고와 원본·상품 사진의 수치 색보정 비교는 미완료. 옵션의 품절 표시 여부와 사이즈 재고는 구별했으며, 천 단위 UI 표기만 확인된 수치는 표시 단위를 정수로 정규화."
+}

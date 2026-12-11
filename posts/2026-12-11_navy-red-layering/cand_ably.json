@@ -1,0 +1,97 @@
+{
+  "site": "에이블리",
+  "items": {
+    "knit": [],
+    "inner": [],
+    "pants": [],
+    "shoes": []
+  },
+  "leads": [
+    {
+      "item": "knit",
+      "name": "울 딥 브이넥 니트",
+      "qualification": "네이비 옵션·후기·재고 확인 못 함",
+      "url": "https://mobile.a-bly.com/goods/58840580",
+      "image": null
+    },
+    {
+      "item": "knit",
+      "name": "에미라 루즈핏 브이넥 니트",
+      "qualification": "네이비 옵션·후기·재고 확인 못 함",
+      "url": "https://mobile.a-bly.com/goods/65053038",
+      "image": null
+    },
+    {
+      "item": "knit",
+      "brand": "오니몰",
+      "name": "니어 소프트 루즈핏 긴팔 니트",
+      "price": 45000,
+      "qualification": "네이비 옵션·후기·재고 확인 못 함",
+      "url": "https://mobile.a-bly.com/goods/43461785",
+      "image": null
+    },
+    {
+      "item": "pants",
+      "name": "키별로 핀턱와이드 슬랙스",
+      "color": "차콜 롱",
+      "fit": "일자 와이드",
+      "qualification": "브랜드 하트·후기·재고 확인 못 함",
+      "url": "https://mobile.a-bly.com/goods/28683553",
+      "image": null
+    },
+    {
+      "item": "pants",
+      "name": "겨울ver 찰랑 하이웨스트 핀턱 와이드 슬랙스",
+      "color": "차콜",
+      "fit": "와이드, 하이웨스트, 총장 98–100cm",
+      "material": "폴리/레이온/스판 혼방",
+      "qualification": "하이웨스트로 원본 추정 라이즈와 차이, 하트·후기·재고 확인 못 함",
+      "url": "https://mobile.a-bly.com/goods/4934401",
+      "image": null
+    },
+    {
+      "item": "pants",
+      "name": "주벨 핀턱 기모 슬랙스",
+      "color": "차콜",
+      "fit": "롱 와이드, 원핀턱",
+      "material": "폴리에스터 79%, 레이온 18%, 스판 3%",
+      "qualification": "브랜드 하트·후기·재고 확인 못 함",
+      "url": "https://mobile.a-bly.com/goods/12598595",
+      "image": null
+    },
+    {
+      "item": "shoes",
+      "brand": "육육걸즈",
+      "name": "빈티지레이스업로퍼",
+      "price": 62700,
+      "brand_hearts": 1570000,
+      "fit": "둥근 앞코, 레이스업",
+      "qualification": "후기·옵션별 재고 확인 못 함",
+      "url": "https://mobile.a-bly.com/goods/66363494",
+      "image": null
+    },
+    {
+      "item": "shoes",
+      "brand": "원로그",
+      "name": "해치스 로퍼",
+      "color": "블랙",
+      "fit": "라운드 토, 셔링, 굽 2.5cm",
+      "material": "합성피혁, 은은한 광택",
+      "qualification": "후기 수·옵션별 재고 확인 못 함, 라운드 토",
+      "url": "https://mobile.a-bly.com/goods/65483528",
+      "image": null
+    },
+    {
+      "item": "shoes",
+      "brand": "슈즈앤",
+      "name": "여성 슬림 베이직 페니로퍼 sn378",
+      "price": 14900,
+      "reviews": 20,
+      "brand_hearts": 31000,
+      "qualification": "에이블리에서 브랜드 하트 3.1만, 타 플랫폼 5만 이상 미확인, 색 옵션·재고 확인 못 함",
+      "url": "https://mobile.a-bly.com/goods/2969009",
+      "image": null
+    }
+  ],
+  "notes": "ego-browser bootstrap 연결 실패, 공개 상품 페이지 검색 인덱스로 확인. 공식 이미지 및 재고는 확인 중."
+}

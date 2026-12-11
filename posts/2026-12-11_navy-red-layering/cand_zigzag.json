@@ -1,0 +1,25 @@
+{
+  "site": "지그재그",
+  "items": {
+    "knit": [],
+    "inner": [],
+    "pants": [],
+    "shoes": []
+  },
+  "leads": {
+    "pants": [
+      {
+        "brand": "고고싱",
+        "name": "핀턱 스트레이트 일자슬랙스 (차콜)",
+        "price": 29800,
+        "url": "https://zigzag.kr/catalog/products/140751630",
+        "reviews": 89536,
+        "sold_out": null,
+        "basis": "차콜 공식몰 확인. 지그재그 재고 및 브랜드 찜 확인 필요",
+        "image": "",
+        "platform": "지그재그"
+      }
+    ]
+  },
+  "notes": "공개 상품·공식몰에서 차콜과 후기 확인, 지그재그 옵션 재고와 브랜드 찜 미확인. 비슷한 니트·레드 이너·구두는 전 조건 확인 후보 없음."
+}
