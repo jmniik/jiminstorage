@@ -8,6 +8,59 @@
   },
   "leads": [
     {
+      "image": null,
+      "item": "knit",
+      "brand": "selez",
+      "name": "프롬즈 딥 브이넥 오버핏 레이어드 시스루 여름 긴팔 니트",
+      "price": 26200,
+      "reviews": 75,
+      "brand_hearts": 133000,
+      "fit": "딥 브이넥 롱슬리브, 가벼운 시스루",
+      "qualification": "네이비 실물 옵션과 재고를 확인하지 못했고 원본보다 비침이 클 수 있음",
+      "url": "https://mobile.a-bly.com/goods/68581844"
+    },
+    {
+      "image": null,
+      "item": "knit",
+      "name": "bitter v-neck knit (5color)",
+      "fit": "깊게 파이는 브이넥",
+      "qualification": "공개 자료에 네이비 옵션·정확한 후기 수·재고가 확인되지 않음",
+      "url": "https://mobile.a-bly.com/goods/12888294"
+    },
+    {
+      "image": null,
+      "item": "pants",
+      "brand": "로컬맨션",
+      "name": "립 포켓 스트라이프 핀턱 밴딩 팬츠 (unisex)",
+      "price": 79000,
+      "coupon_price": 64780,
+      "brand_hearts": 341000,
+      "color": "차콜 스트라이프",
+      "fit": "유니섹스 와이드, 밑위 33, 총장 108, 허리 뒷밴딩, 밑단 스트링",
+      "material": "코튼 100%",
+      "qualification": "후기 수 및 차콜 옵션 재고 미확인. 원본보다 높게 잡힌 밑위와 밑단 스트링이 다름.",
+      "url": "https://mobile.a-bly.com/goods/67759011"
+    },
+    {
+      "image": null,
+      "item": "shoes",
+      "brand": "사뿐",
+      "name": "헤이든 스퀘어 페니로퍼 (1cm)",
+      "price": 47900,
+      "coupon_price": 40720,
+      "brand_hearts": 903000,
+      "color": "블랙",
+      "fit": "슬림한 라운드 스퀘어토, 굽 1cm",
+      "material": "은은한 광택의 인조가죽",
+      "product_image_options": [
+        "https://cafe24img.poxo.com/sappunglobal/web/product/small/202408/d953bdc6069389483dd92a116c7ea1f7.jpg",
+        "https://sappunglobal.cafe24.com/2024/08/s4461/s4461_e_12.jpg"
+      ],
+      "source": "https://sappun.com/product/heiden-square-penny-loafer-1cm/1827/?cate_no=354&display_group=1",
+      "qualification": "공식 페이지에 블랙 옵션 및 소재 확인. 해외몰 품절 표시와 장바구니가 동시에 노출되고, 에이블리 블랙 재고와 리뷰 수는 미확인. 대표 이미지 색상은 재검증 필요.",
+      "url": "https://mobile.a-bly.com/goods/27377191"
+    },
+    {
       "item": "knit",
       "name": "울 딥 브이넥 니트",
       "qualification": "네이비 옵션·후기·재고 확인 못 함",
@@ -79,7 +132,8 @@
       "material": "합성피혁, 은은한 광택",
       "qualification": "후기 수·옵션별 재고 확인 못 함, 라운드 토",
       "url": "https://mobile.a-bly.com/goods/65483528",
-      "image": null
+      "image": null,
+      "source": "https://wonlog.co.kr/product/%ED%95%B4%EC%B9%98%EC%8A%A4-%EB%A1%9C%ED%8D%BC/30187/category/1/display/2/"
     },
     {
       "item": "shoes",
@@ -93,5 +147,5 @@
       "image": null
     }
   ],
-  "notes": "ego-browser bootstrap 연결 실패, 공개 상품 페이지 검색 인덱스로 확인. 공식 이미지 및 재고는 확인 중."
+  "notes": "에이블리 검색 화면의 ego-browser 연결 및 공개 웹 접근이 제한되어 상품 검색 인덱스/공식몰을 교차 확인했습니다. 밝은 레드 롱슬리브 이너는 확인 가능 상품에서 정확한 레드 옵션이나 기준을 만족하는 후보가 없었습니다. 조건을 모두 확인한 상품은 0건입니다. 4653087 플래브 베이직 발편한 여성 페니로퍼와 58919236 모아비 슬림핏 라운드 긴팔티셔츠는 공개 상품 페이지에서 품절 표시를 확인해 제외했습니다. 후보 옷과 원본의 조명 보정 숫자 비교는 해당 색상의 양쪽 이미지가 확인되기 전에는 완료할 수 없었습니다."
 }
