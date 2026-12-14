@@ -157,13 +157,17 @@ def bulb_face_region():
     mask = np.zeros((H + 2, W + 2), np.uint8)
     cv2.floodFill(ff, mask, (0, 0), 1)
     R = (R | (1 - ff)).astype(bool)
-    return R & char
+    return R & char, lab_ == top
+
+
+SCREW_LINE = np.array([110, 110, 110], np.uint8)
 
 
 def make_C():
-    R = bulb_face_region()
+    R, screw = bulb_face_region()
     img = np.full((H * S, W * S, 3), 255, np.uint8)
     img[up(char & ~R)] = PART_GRAY                      # 나선·팔·다리 회색
+    img[up(screw & (lum < 160))] = SCREW_LINE           # 나선 줄무늬 (원본 두께 그대로)
     ox, oy, cell = place(cv2.erode(R.astype(np.uint8), np.ones((3, 3), np.uint8)).astype(bool))
     draw(img, up(R), ox, oy, cell, 0.42, SEED)
     img[up(outline & ~R)] = BLACK                       # 원래 두께 테두리 (QR 영역 안쪽 선은 뺌)
