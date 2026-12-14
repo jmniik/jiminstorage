@@ -31,7 +31,7 @@ const DEFAULT_MEMBERS = [
 let config = readJSON(F.config, null) || {
   workroomName: '내 작업실',
   members: DEFAULT_MEMBERS,
-  goals: { claude: { unit: 'tokens', limit: 200000 }, gpt: { unit: 'tokens', limit: 200000 }, gemini: { unit: 'calls', limit: 1000 } },
+  goals: { claude: { unit: 'tokens', limit: 200000 }, gpt: { unit: 'tokens', limit: 200000 }, gemini: { unit: 'tokens', limit: 200000 } },
   summarizer: 'gemini',
 };
 let rooms = readJSON(F.rooms, []);
@@ -95,7 +95,8 @@ function broadcast(ev) { const s = 'data: ' + JSON.stringify(ev) + '\n\n'; for (
 function cliSpec(kind) {
   if (kind === 'claude') return { bin: path.join(NPM, '@anthropic-ai', 'claude-code', 'bin', 'claude.exe'), pre: [] };
   if (kind === 'codex') return { bin: NODE, pre: [path.join(NPM, '@openai', 'codex', 'bin', 'codex.js')] };
-  if (kind === 'gemini') return { bin: NODE, pre: [path.join(NPM, '@google', 'gemini-cli', 'bundle', 'gemini.js')] };
+  // Gemini CLI는 개인 계정이 막혀서(2026-06-18~) Google의 후속 CLI인 Antigravity(agy)로 부른다
+  if (kind === 'gemini') return { bin: path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local'), 'agy', 'bin', 'agy.exe'), pre: [] };
   return null;
 }
 function killTree(p) {
@@ -155,16 +156,19 @@ async function askAI(m, sys, prompt, o = {}) {
     }
     if (!text && !error) error = (r.err || '응답이 없어요').trim().slice(-600);
   } else if (m.kind === 'gemini') {
-    const ask = (imgs.map(f => '@' + f).join(' ') + ' 표준입력으로 받은 내용을 읽고 [지금 메시지]에 답해.').trim();
-    const args = [...spec.pre, '-p', ask, '-o', 'json', '--approval-mode', 'plan', '--skip-trust'];
-    r = await run(spec.bin, args, { cwd: o.cwd, input: sys + '\n\n' + prompt, onSpawn: o.onSpawn });
-    const j = firstJSON(r.out);
-    if (j) {
-      text = j.response || '';
-      if (j.error) error = j.error.message || JSON.stringify(j.error);
-      const ms = (j.stats && j.stats.models) || {};
-      for (const k in ms) { const t = ms[k].tokens || {}; tokens += t.total || ((t.prompt || 0) + (t.candidates || 0)); }
-    } else error = (r.err || r.out || '응답이 없어요').trim().slice(-600);
+    // 긴 내용은 표준입력(stream-json 한 줄)으로 넘긴다. 도구 승인은 기본값(요청만, 실행은 안 됨)이라 파일을 고치지 못한다.
+    const body = sys + '\n\n' + prompt + (imgs.length ? '\n\n[첨부 이미지] ' + imgs.map(f => path.join(o.cwd, f)).join(', ') + ' (파일을 열어서 봐)' : '');
+    const args = ['--input-format', 'stream-json', '--output-format', 'stream-json'];
+    r = await run(spec.bin, args, { cwd: o.cwd, input: JSON.stringify({ event: 'user', message: { content: body } }) + '\n', onSpawn: o.onSpawn });
+    for (const line of r.out.split(/\r?\n/)) {
+      let e; try { e = JSON.parse(line); } catch { continue; }
+      if (e.event === 'result' && e.result) {
+        text = e.result.response || '';
+        tokens = (e.result.usage && e.result.usage.total_tokens) || 0;
+        if (e.result.status && e.result.status !== 'SUCCESS' && !text) error = e.result.error || e.result.status;
+      }
+    }
+    if (!text && !error) error = (r.err || r.out || '응답이 없어요').trim().slice(-600);
   } else {
     // 직접 추가한 AI: 명령어에 표준입력으로 프롬프트를 넣고 표준출력을 답으로 쓴다
     r = await run(m.command || 'echo', [], { cwd: o.cwd, input: sys + '\n\n' + prompt, onSpawn: o.onSpawn, shell: true });
@@ -177,7 +181,7 @@ async function askAI(m, sys, prompt, o = {}) {
 
 // ---------- 연결 상태 ----------
 const status = {};
-const loginHint = m => ({ claude: '터미널에서 claude.cmd auth login 실행', codex: '터미널에서 codex.cmd login 실행', gemini: '터미널에서 gemini.cmd 실행 후 Google로 로그인' }[m.kind] || '명령어를 확인해 주세요');
+const loginHint = m => ({ claude: '터미널에서 claude.cmd auth login 실행', codex: '터미널에서 codex.cmd login 실행', gemini: '터미널에서 %LOCALAPPDATA%\\agy\\bin\\agy.exe login 실행' }[m.kind] || '명령어를 확인해 주세요');
 async function checkStatus() {
   for (const m of config.members) {
     const spec = cliSpec(m.kind);
@@ -193,15 +197,8 @@ async function checkStatus() {
         const s = r.out + r.err;
         status[m.id] = /logged in/i.test(s) && !/not logged/i.test(s) ? { state: 'ok' } : { state: 'auth', note: loginHint(m) };
       } else if (m.kind === 'gemini') {
-        // 로그인 파일이 있어도 Google이 개인 무료 로그인을 막은 상태면 실패로 남겨둔다
-        if (status[m.id] && /API 키/.test(status[m.id].note || '')) continue;
-        if (!exists(path.join(os.homedir(), '.gemini', 'oauth_creds.json'))) { status[m.id] = { state: 'auth', note: loginHint(m) }; continue; }
-        if (status[m.id] && status[m.id].state === 'ok') continue; // 한 번 확인됐으면 다시 부르지 않음
-        const r = await run(spec.bin, [...spec.pre, '-p', 'hi', '-o', 'json', '--approval-mode', 'plan', '--skip-trust'], { cwd: path.join(DATA, '_work'), timeout: 60000 });
-        const s = r.out + r.err;
-        if (/no longer supported/i.test(s)) status[m.id] = { state: 'error', note: 'Google이 개인 무료 로그인을 막았어요. API 키가 필요해요' };
-        else if (firstJSON(r.out) && firstJSON(r.out).response) status[m.id] = { state: 'ok' };
-        else status[m.id] = { state: 'error', note: s.trim().slice(-200) };
+        const r = await run(spec.bin, ['login', '--status'], { timeout: 30000 });
+        status[m.id] = r.code === 0 ? { state: 'ok' } : { state: 'auth', note: loginHint(m) };
       }
     } catch (e) { status[m.id] = { state: 'error', note: String(e) }; }
   }
