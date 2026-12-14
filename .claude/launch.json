@@ -1,11 +1,85 @@
 {
-  "version": "0.0.1",
-  "configurations": [
-    {
-      "name": "ai-workroom",
-      "runtimeExecutable": "node",
-      "runtimeArgs": ["ai-workroom/server.js"],
-      "port": 4517
-    }
-  ]
+    "version":  "0.0.1",
+    "configurations":  [
+                           {
+                               "name":  "bulb-site",
+                               "runtimeExecutable":  "python",
+                               "runtimeArgs":  [
+                                                   "-m",
+                                                   "http.server",
+                                                   "8765",
+                                                   "--directory",
+                                                   "design/bulb-site"
+                                               ],
+                               "port":  8765
+                           },
+                           {
+                               "name":  "relight-v2",
+                               "runtimeExecutable":  "python",
+                               "runtimeArgs":  [
+                                                   "-m",
+                                                   "http.server",
+                                                   "8766",
+                                                   "--directory",
+                                                   "design/relight-v2"
+                                               ],
+                               "port":  8766
+                           },
+                           {
+                               "name":  "pixel-win",
+                               "runtimeExecutable":  "python",
+                               "runtimeArgs":  [
+                                                   "-m",
+                                                   "http.server",
+                                                   "8767",
+                                                   "--directory",
+                                                   "C:/Users/LGPC/AppData/Local/Temp/claude/4a9ab2a770b1dcbf/e81eef19-e146-4d6e-aedc-7bb7b1541bf4/scratchpad/pixel-site"
+                                               ],
+                               "port":  8767
+                           },
+                           {
+                               "name":  "mvp-v0",
+                               "runtimeExecutable":  "python",
+                               "runtimeArgs":  [
+                                                   "-m",
+                                                   "http.server",
+                                                   "8768",
+                                                   "--directory",
+                                                   "김지민/mvp/v0"
+                                               ],
+                               "port":  8768
+                           },
+                           {
+                               "name":  "team-mvp-v0",
+                               "runtimeExecutable":  "python",
+                               "runtimeArgs":  [
+                                                   "-m",
+                                                   "http.server",
+                                                   "8769",
+                                                   "--directory",
+                                                   "C:/Users/LGPC/AppData/Local/AXC_team5/김지민/mvp/v0"
+                                               ],
+                               "port":  8769
+                           },
+                           {
+                               "name":  "reels-test",
+                               "runtimeExecutable":  "python",
+                               "runtimeArgs":  [
+                                                   "-m",
+                                                   "http.server",
+                                                   "8770",
+                                                   "--directory",
+                                                   "C:/Users/LGPC/AppData/Local/Temp/claude/4a9ab2a770b1dcbf/e81eef19-e146-4d6e-aedc-7bb7b1541bf4/scratchpad/merge/srv"
+                                               ],
+                               "port":  8770
+                           },
+                           {
+                               "name":  "ai-workroom",
+                               "runtimeExecutable":  "node",
+                               "runtimeArgs":  [
+                                                   "ai-workroom/server.js"
+                                               ],
+                               "port":  4517
+                           }
+                       ]
 }

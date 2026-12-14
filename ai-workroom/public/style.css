@@ -136,7 +136,7 @@ mark.cur{background:#EF9F27}
 .memo .mh .ibtn:hover{background:rgba(133,79,11,.1)}
 .memo .mt{font-weight:600;font-size:13px;padding:8px 12px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .memo .ms{font-size:11px;color:#854F0B;padding:0 12px}
-.memo textarea{flex:1;border:0;outline:0;background:transparent;resize:none;padding:6px 12px 10px;font-size:13px;line-height:1.6;color:#412402;min-height:120px}
+.memo textarea{flex:1 1 0;height:0;border:0;outline:0;background:transparent;resize:none;padding:6px 12px 10px;font-size:13px;line-height:1.6;color:#412402;min-height:120px}
 .memo .mf{display:flex;justify-content:flex-end;padding:0 8px 8px}
 .memo .mf button{font-size:12px;border:1px solid #E3C770;border-radius:8px;padding:3px 9px;color:#633806;white-space:nowrap}
 .memo .mf button:hover{background:rgba(133,79,11,.08)}
@@ -182,3 +182,7 @@ mark.cur{background:#EF9F27}
 .toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#2C2C2A;color:#fff;padding:8px 14px;border-radius:10px;font-size:13px;z-index:70;white-space:nowrap}
 .tip{position:relative}
 .tip:hover::after{content:attr(data-tip);position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);background:#2C2C2A;color:#fff;font-size:12px;padding:4px 8px;border-radius:6px;white-space:nowrap;z-index:80;pointer-events:none}
+.chat-h .tools .tip:hover::after,.box .tip:last-of-type:hover::after{left:auto;right:0;transform:none}
+.box .tip:hover::after{top:auto;bottom:calc(100% + 6px)}
+.members .tip:hover::after{top:calc(100% + 4px)}
+.ubar.tip:hover::after{top:auto;bottom:calc(100% + 2px);left:0;transform:none}
