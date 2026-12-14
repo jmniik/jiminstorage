@@ -149,23 +149,15 @@
 
   <footer><div class="wrap"><p>팀 내부 시연용 · 방문 전에 전시, 매장, 야외 공간 이용 정보를 확인해 주세요.</p></div></footer>
   <script>
-    // Locations are drawn from the team repo's shared inventory and archive.
+    // 장소는 Supabase items 표에서 불러온다 (김지민/db/setup.sql).
+    // publishable key는 브라우저용 공개 키. RLS로 items 읽기만 허용돼 있다.
+    const SUPABASE_URL = 'https://iwevlkpuipehgzthcpdr.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_rnJAWtRMDce4niotVzEaEw_0N3UtNLW';
+    // 단계 순서 R 보고 → G 먹고 → B 걷고. items.stage 값은 '<code> <label>'
     const stages = [
-      {key: 'b', code: 'B', label: '보고', places: [
-        {name: 'ACC 문화창조원', area: '국립아시아문화전당', query: '광주 국립아시아문화전당 문화창조원'},
-        {name: '전일빌딩245', area: '금남로', query: '광주 전일빌딩245'},
-        {name: '옛 전남도청 전시관', area: '문화전당역', query: '광주 옛 전남도청 전시관'}
-      ]},
-      {key: 'r', code: 'R', label: '먹고', places: [
-        {name: '동명동 라그로쏘', area: '동명동', query: '광주 동구 라그로쏘'},
-        {name: '궁전제과 충장점', area: '충장로', query: '광주 궁전제과 충장점'},
-        {name: '정담 구시청본점', area: '구시청', query: '광주 정담 구시청본점'}
-      ]},
-      {key: 'g', code: 'G', label: '걷고', places: [
-        {name: 'ACC 하늘마당', area: '국립아시아문화전당', query: '광주 국립아시아문화전당 하늘마당'},
-        {name: '5·18민주광장', area: '옛 전남도청 앞', query: '광주 5·18민주광장'},
-        {name: 'ACC 아시아문화광장', area: '국립아시아문화전당', query: '광주 국립아시아문화전당 아시아문화광장'}
-      ]}
+      {key: 'r', code: 'R', label: '보고', places: []},
+      {key: 'g', code: 'G', label: '먹고', places: []},
+      {key: 'b', code: 'B', label: '걷고', places: []}
     ];
     const form = document.querySelector('#builder');
     const preview = document.querySelector('#preview');
@@ -178,19 +170,39 @@
     const rionIdle = rion.getAttribute('src');
     const rionComplete = 'data:image/png;base64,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';
 
-    document.querySelector('#choices').innerHTML = stages.map(({key, code, label, places}) => `
-      <fieldset class="stage" data-stage="${key}">
-        <legend><span class="stage-label"><span class="stage-code">${code}</span>${label}</span></legend>
-        <div class="choices">
-          ${places.map(({name, area}, index) => `
-            <label class="choice">
-              <input type="radio" name="${key}" value="${index}" required>
-              <strong>${name}</strong><small>${area}</small>
-            </label>
-          `).join('')}
-        </div>
-      </fieldset>
-    `).join('');
+    const choices = document.querySelector('#choices');
+    const escapeHtml = text => String(text).replace(/[&<>"']/g, ch => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'})[ch]);
+    let loaded = false;
+
+    async function loadPlaces() {
+      const res = await fetch(SUPABASE_URL + '/rest/v1/items?select=name,stage,area,map_query&order=name', {
+        headers: {apikey: SUPABASE_KEY}
+      });
+      if (!res.ok) throw new Error('items ' + res.status);
+      for (const row of await res.json()) {
+        const stage = stages.find(({code, label}) => row.stage === code + ' ' + label);
+        if (stage) stage.places.push({name: row.name, area: row.area, query: row.map_query});
+      }
+      if (stages.some(({places}) => places.length === 0)) throw new Error('empty stage');
+    }
+
+    function renderChoices() {
+      choices.innerHTML = stages.map(({key, code, label, places}) => `
+        <fieldset class="stage" data-stage="${key}">
+          <legend><span class="stage-label"><span class="stage-code">${code}</span>${label}</span></legend>
+          <div class="choices">
+            ${places.map(({name, area}, index) => `
+              <label class="choice">
+                <input type="radio" name="${key}" value="${index}" required>
+                <strong>${escapeHtml(name)}</strong><small>${escapeHtml(area)}</small>
+              </label>
+            `).join('')}
+          </div>
+        </fieldset>
+      `).join('');
+    }
+
+    choices.innerHTML = '<p class="notice">장소를 불러오는 중이에요…</p>';
 
     function update(complete = false) {
       const formData = new FormData(form);
