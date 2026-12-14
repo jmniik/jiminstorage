@@ -193,6 +193,8 @@ async function checkStatus() {
         const s = r.out + r.err;
         status[m.id] = /logged in/i.test(s) && !/not logged/i.test(s) ? { state: 'ok' } : { state: 'auth', note: loginHint(m) };
       } else if (m.kind === 'gemini') {
+        // 로그인 파일이 있어도 Google이 개인 무료 로그인을 막은 상태면 실패로 남겨둔다
+        if (status[m.id] && /API 키/.test(status[m.id].note || '')) continue;
         status[m.id] = exists(path.join(os.homedir(), '.gemini', 'oauth_creds.json')) ? { state: 'ok' } : { state: 'auth', note: loginHint(m) };
       }
     } catch (e) { status[m.id] = { state: 'error', note: String(e) }; }
@@ -338,7 +340,8 @@ async function handleSend(room, body) {
       if (res.stopped || st.stop) { msg.status = 'stopped'; msg.text = res.text || '(멈춤)'; }
       else if (res.error) {
         msg.status = 'error'; msg.text = res.error.slice(0, 800);
-        if (/log ?in|auth|unauthori|credential|401|sign ?in|not logged/i.test(res.error)) status[m.id] = { state: 'auth', note: loginHint(m) };
+        if (/no longer supported/i.test(res.error)) status[m.id] = { state: 'error', note: 'Google이 개인 무료 로그인을 막았어요. API 키가 필요해요' };
+        else if (/log ?in|auth|unauthori|credential|401|sign ?in|not logged/i.test(res.error)) status[m.id] = { state: 'auth', note: loginHint(m) };
         else status[m.id] = { state: 'error', note: res.error.slice(0, 200) };
         broadcast({ type: 'status', status });
       } else {

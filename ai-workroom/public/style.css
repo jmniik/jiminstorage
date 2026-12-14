@@ -87,7 +87,8 @@ input,textarea,select{font:inherit;color:inherit}
 .tm{font-size:11px;color:var(--chat-sub);white-space:nowrap;flex-shrink:0}
 .bub{position:relative;display:inline-block;padding:8px 14px;font-size:14px;line-height:1.5;color:#111;max-width:100%;min-width:0;word-break:break-word}
 .bub>svg.shape{position:absolute;left:0;top:0;overflow:visible;z-index:0;pointer-events:none}
-.bub>.c{position:relative;z-index:1;white-space:pre-wrap}
+.bub>.c,.bub>.att,.bub>.quote{position:relative;z-index:1}
+.bub>.c{white-space:pre-wrap}
 .bub pre{white-space:pre;overflow:auto;background:rgba(0,0,0,.06);border-radius:8px;padding:8px 10px;margin:6px 0;font-size:12.5px;font-family:Consolas,"D2Coding",monospace;max-height:420px}
 .bub code{font-family:Consolas,"D2Coding",monospace;font-size:12.5px;background:rgba(0,0,0,.06);border-radius:4px;padding:0 4px}
 .bub pre code{background:none;padding:0}
