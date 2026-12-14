@@ -1,0 +1,589 @@
+'use strict';
+// ---------- 아이콘 ----------
+const P = {
+  plus: 'M12 5v14M5 12h14', x: 'M18 6 6 18M6 6l12 12', chev: 'm6 9 6 6 6-6',
+  pencil: 'M4 20h4L18.5 9.5a2.8 2.8 0 0 0-4-4L4 16v4zM13.5 6.5l4 4',
+  search: 'M10 17a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM21 21l-6-6',
+  drawer: 'M3 4h18v4H3zM5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8M10 12h4',
+  users: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM3 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2M16 3.13a4 4 0 0 1 0 7.75M21 21v-2a4 4 0 0 0-3-3.85',
+  send: 'M10 14 21 3M21 3l-6.5 18a.55.55 0 0 1-1 0L10 14l-7-3.5a.55.55 0 0 1 0-1L21 3',
+  reply: 'M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11',
+  download: 'M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2M7 11l5 5 5-5M12 4v12',
+  copy: 'M8 8h12v12H8zM16 8V4H4v12h4',
+  chat: 'M3 20l1.3-3.9A9 8 0 1 1 7.7 19L3 20',
+  notes: 'M5 3h14v18H5zM9 7h6M9 11h6M9 15h4',
+  chart: 'M3 13h4v7H3zM10 9h4v11h-4zM17 5h4v15h-4z',
+  broom: 'M19 3l-7 7M8.5 13.5 14 19c-3 2-8 2-11 0 0-3 1-6 5.5-5.5zM10 12l2 2',
+  sideClose: 'M4 4h16v16H4zM9 4v16M16 10l-2 2 2 2', sideOpen: 'M4 4h16v16H4zM9 4v16M13 10l2 2-2 2',
+  grip: 'M5 9h.01M12 9h.01M19 9h.01M5 15h.01M12 15h.01M19 15h.01',
+  photo: 'M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 5M15 9h.01',
+  refresh: 'M20 11A8 8 0 0 0 5 7M4 3v4h4M4 13a8 8 0 0 0 15 4M20 21v-4h-4',
+  trash: 'M4 7h16M10 11v6M14 11v6M5 7l1 13h12l1-13M9 7V4h6v3',
+  file: 'M14 3H6v18h12V7zM14 3v4h4',
+  link: 'M10 14a3.5 3.5 0 0 0 5 0l4-4a3.5 3.5 0 0 0-5-5l-.5.5M14 10a3.5 3.5 0 0 0-5 0l-4 4a3.5 3.5 0 0 0 5 5l.5-.5',
+  check: 'M5 12l5 5 10-10', up: 'm6 15 6-6 6 6', down: 'm6 9 6 6 6-6',
+};
+const ic = (n, s = 18) => n === 'stop'
+  ? `<svg class="ico" width="${s}" height="${s}" viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="2" fill="currentColor"/></svg>`
+  : `<svg class="ico" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${n === 'grip' ? 3 : 2}" stroke-linecap="round" stroke-linejoin="round"><path d="${P[n]}"/></svg>`;
+
+// ---------- 상태 ----------
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const S = {
+  config: null, rooms: [], status: {}, usage: {}, busy: new Set(), home: '',
+  cur: localStorage.getItem('cur'), msgs: [], typing: {}, unread: {},
+  reply: null, files: [], drawerTab: 'img',
+  memos: JSON.parse(localStorage.getItem('memos') || '[]'),
+  secs: JSON.parse(localStorage.getItem('secs') || '{}'),
+  search: { on: false, q: '', hits: [], i: 0 },
+};
+const room = () => S.rooms.find(r => r.id === S.cur);
+const member = id => (S.config.members || []).find(m => m.id === id);
+
+async function api(url, opt = {}) {
+  const raw = opt.raw;
+  const r = await fetch(url, {
+    method: opt.method || (opt.body !== undefined ? 'POST' : 'GET'),
+    headers: raw ? {} : { 'Content-Type': 'application/json' },
+    body: raw ? opt.body : (opt.body !== undefined ? JSON.stringify(opt.body) : undefined),
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || r.statusText);
+  return j;
+}
+function toast(t) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 2200); }
+
+// ---------- 프로필 ----------
+function avatar(m, size = 32) {
+  if (!m) return `<div class="av" style="width:${size}px;height:${size}px;background:#888780">?</div>`;
+  const init = esc(m.name.slice(0, 1).toUpperCase());
+  let inner = init;
+  if (m.avatar) inner = `<img class="photo" src="${esc(m.avatar)}" alt="">`;
+  else if (m.logo) inner = `<img class="logo" src="https://cdn.jsdelivr.net/npm/simple-icons@latest/icons/${esc(m.logo)}.svg" alt="" onerror="this.replaceWith(document.createTextNode('${init}'))">`;
+  return `<div class="av" style="width:${size}px;height:${size}px;background:${esc(m.color)};font-size:${Math.round(size * .4)}px">${inner}</div>`;
+}
+
+// ---------- 말풍선 모양 (사진에서 뽑은 색) ----------
+const COL = { o: ['#FAFAFA', '#FAFAFA', '#ECECEC', '#E6E6E6', '#E6E6E6', '#828384'], m: ['#EEF9E0', '#EEF9E0', '#D1EEAA', '#C4E992', '#C4E992', '#77926D'] };
+let gid = 0;
+function shape(el) {
+  const old = el.querySelector(':scope>svg.shape'); if (old) old.remove();
+  const w = el.offsetWidth, h = el.offsetHeight; if (!w || !h) return;
+  const k = el.dataset.k, tail = el.dataset.tail === '1', r = Math.min(h / 2, 18);
+  const d = tail
+    ? `M${r} 0H${w - r}A${r} ${r} 0 0 1 ${w} ${r}V${h - r}A${r} ${r} 0 0 1 ${w - r} ${h}H13C9 ${h} 5 ${h + 2} -2 ${h + 6}C.5 ${h + 2} 0 ${h - 3} 0 ${Math.max(r, h - 8)}V${r}A${r} ${r} 0 0 1 ${r} 0Z`
+    : `M${r} 0H${w - r}A${r} ${r} 0 0 1 ${w} ${r}V${h - r}A${r} ${r} 0 0 1 ${w - r} ${h}H${r}A${r} ${r} 0 0 1 0 ${h - r}V${r}A${r} ${r} 0 0 1 ${r} 0Z`;
+  const c = COL[k] || COL.o;
+  const offs = [0, 5, 15, 26].map(px => Math.min(1, px / h)).concat(1);
+  const id = 'g' + (++gid);
+  const stops = offs.map((o, i) => `<stop offset="${o}" stop-color="${c[i]}"/>`).join('');
+  const flip = k === 'm' ? ` transform="translate(${w} 0) scale(-1 1)"` : '';
+  el.insertAdjacentHTML('afterbegin', `<svg class="shape" width="${w}" height="${h}" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="${h}" gradientUnits="userSpaceOnUse">${stops}</linearGradient></defs><path${flip} d="${d}" fill="url(#${id})" stroke="${c[5]}" stroke-width="1"/></svg>`);
+}
+const shapeAll = root => root.querySelectorAll('.bub').forEach(shape);
+let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => shapeAll(document), 120); });
+
+// ---------- 글 꾸미기 ----------
+function fmt(text) {
+  const parts = String(text).split(/```/);
+  return parts.map((p, i) => {
+    if (i % 2) { const nl = p.indexOf('\n'); const code = nl >= 0 && /^[\w+#.-]*$/.test(p.slice(0, nl).trim()) ? p.slice(nl + 1) : p; return `<pre><code>${esc(code.replace(/\n$/, ''))}</code></pre>`; }
+    let s = esc(p);
+    s = s.replace(/`([^`\n]+)`/g, '<code>$1</code>').replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>');
+    s = s.replace(/(https?:\/\/[^\s<]+[^\s<.,)])/g, '<a href="$1" target="_blank" rel="noopener">$1</a>');
+    return s;
+  }).join('');
+}
+const hhmm = ts => { const d = new Date(ts); const h = d.getHours(); return `${h < 12 ? '오전' : '오후'} ${h % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}`; };
+const fmtNum = n => n >= 1000 ? (n / 1000).toFixed(n >= 10000 ? 0 : 1) + 'k' : String(n);
+
+// ---------- 사이드바 ----------
+function sec(key, title, icon, right, body) {
+  const closed = S.secs[key] ? ' closed' : '';
+  return `<div class="sec${closed}" data-sec="${key}"><div class="sec-h"><span class="l">${icon ? ic(icon, 16) : ''}${title}</span><span class="r">${right || ''}<span class="chev">${ic('chev', 16)}</span></span></div><div class="sec-b">${body}</div></div>`;
+}
+function renderSide() {
+  const c = S.config;
+  $('#wrName').textContent = c.workroomName;
+  document.title = c.workroomName;
+  const mem = c.members.map(m => { const st = (S.status[m.id] || { state: 'unknown' }).state; return `<div class="mwrap tip" data-member="${m.id}" data-tip="${esc(m.name)}">${avatar(m, 30)}<span class="dot ${st}"></span></div>`; }).join('');
+  const rl = S.rooms.map(r => `<div class="item${r.id === S.cur ? ' sel' : ''}" data-room="${r.id}"><span class="nm">${esc(r.name)}</span><span class="dots">${S.unread[r.id] ? `<b style="font-size:11px;background:#E24B4A;color:#fff;border-radius:9px;padding:0 6px;margin-right:4px">${S.unread[r.id]}</b>` : ''}${r.members.map(id => { const m = member(id); return m ? `<i style="background:${esc(m.color)}"></i>` : ''; }).join('')}</span></div>`).join('') || '<div class="item" style="color:var(--sub);cursor:default">아직 톡방이 없어요</div>';
+  const bl = S.rooms.map(r => `<div class="item board" data-board="${r.id}"><span class="nm">${esc(r.name)}</span></div>`).join('') || '<div class="item" style="color:var(--sub);cursor:default">톡방을 만들면 생겨요</div>';
+  $('#sideScroll').innerHTML =
+    sec('members', 'AI 멤버', '', `<button class="ibtn" data-act="addMember" title="AI 추가" style="width:24px;height:24px">${ic('plus', 15)}</button>`, `<div class="members">${mem}</div>`) +
+    sec('rooms', '톡방', 'chat', `<button class="ibtn" data-act="newRoom" title="새 톡방" style="width:24px;height:24px">${ic('plus', 15)}</button>`, rl) +
+    sec('boards', '프로젝트 보드', 'notes', '', bl) +
+    `<div class="sec"><div class="sec-h" data-act="cleanup"><span class="l">${ic('broom', 16)}기록 정리</span></div></div>`;
+  renderUsage();
+}
+function renderUsage() {
+  const c = S.config;
+  const bars = c.members.map(m => {
+    const g = c.goals[m.id] || { unit: 'tokens', limit: 200000 };
+    const u = S.usage[m.id] || { tokens: 0, calls: 0 };
+    const val = g.unit === 'calls' ? u.calls : u.tokens;
+    const pct = Math.min(100, Math.round(val / g.limit * 100));
+    const label = g.unit === 'calls' ? `${u.calls}/${g.limit}회` : `${pct}%`;
+    const tipTxt = g.unit === 'calls' ? `오늘 ${u.calls}회 / 하루 ${g.limit}회` : `오늘 ${u.tokens.toLocaleString()} / 목표 ${g.limit.toLocaleString()} 토큰 (${u.calls}회)`;
+    return `<div class="ubar tip" data-tip="${esc(tipTxt)}"><div class="t"><span>${esc(m.name)}</span><span>${label}</span></div><div class="track"><div class="fill" style="width:${pct}%;background:${esc(m.color)}"></div></div></div>`;
+  }).join('');
+  $('#usage').innerHTML = `<div class="sec-h" data-act="goals" title="하루 목표 바꾸기"><span class="l">${ic('chart', 16)}오늘 사용량</span></div>${bars}`;
+}
+
+// ---------- 채팅 ----------
+function renderHeader() {
+  const r = room();
+  $('#chatTitle').innerHTML = r ? `<span>${esc(r.name)}</span><button class="ibtn" data-act="renameRoom" title="이름 바꾸기" style="width:26px;height:26px">${ic('pencil', 15)}</button>` : '<span>톡방을 골라 주세요</span>';
+  const cb = $('#collabBtn');
+  cb.classList.toggle('on', !!(r && r.collab));
+  cb.dataset.tip = r && r.collab ? '협업 모드 켜짐' : '협업 모드 꺼짐';
+  $('#tools').style.visibility = r ? 'visible' : 'hidden';
+}
+function bubbleHTML(m, k, tail) {
+  const r = room();
+  let inner = '';
+  if (m.replyTo) {
+    const q = S.msgs.find(x => x.id === m.replyTo);
+    if (q) inner += `<div class="quote">${esc(q.role === 'user' ? '나' : (member(q.ai) || {}).name)}: ${esc(q.text.slice(0, 60))}</div>`;
+  }
+  inner += `<div class="c">${fmt(m.text)}</div>`;
+  if (m.files && m.files.length) {
+    inner += '<div class="att">' + m.files.map(f => /\.(png|jpe?g|gif|webp)$/i.test(f)
+      ? `<img src="/files/${r.id}/${encodeURIComponent(f)}" alt="" data-view>`
+      : `<a class="file" href="/files/${r.id}/${encodeURIComponent(f)}" target="_blank">${ic('file', 14)}${esc(f.replace(/^[0-9a-f]{8}-/, ''))}</a>`).join('') + '</div>';
+  }
+  const err = m.status ? ' err' : '';
+  return `<span class="bub${err}" data-k="${k}" data-tail="${tail ? 1 : 0}">${inner}</span>`;
+}
+function renderMsgs(keepScroll) {
+  const box = $('#msgs');
+  const r = room();
+  const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+  if (!r) { box.innerHTML = `<div class="empty">왼쪽에서 톡방을 고르거나<br><button class="btn" data-act="newRoom" style="margin-top:10px">새 톡방 만들기</button></div>`; return; }
+  if (!S.msgs.length && !S.typing[r.id]) {
+    box.innerHTML = `<div class="empty">아직 대화가 없어요.<br>프로젝트 보드에 목표를 적고 "역할 정하기"를 눌러 보거나,<br>바로 메시지를 보내 보세요.</div>`;
+    return;
+  }
+  let html = '', i = 0;
+  const L = S.msgs;
+  while (i < L.length) {
+    const m = L[i];
+    if (m.role === 'system') { html += `<div class="divider">${esc(m.text)}</div>`; i++; continue; }
+    const key = m.role === 'user' ? 'me' : m.ai;
+    const g = [m];
+    while (i + g.length < L.length) {
+      const n = L[i + g.length];
+      if (n.role === 'system' || (n.role === 'user' ? 'me' : n.ai) !== key || Math.floor(n.ts / 60000) !== Math.floor(m.ts / 60000)) break;
+      g.push(n);
+    }
+    i += g.length;
+    const me = key === 'me';
+    const mm = me ? null : member(m.ai);
+    const roleName = !me && r.roles && r.roles[m.ai] ? ` · ${esc(r.roles[m.ai])}` : '';
+    let col = me ? '' : `<span class="who"><b>${esc(mm ? mm.name : m.ai)}</b>${roleName}</span>`;
+    g.forEach((x, j) => {
+      const last = j === g.length - 1;
+      const acts = `<span class="acts"><button data-act="reply" data-id="${x.id}" title="답장">${ic('reply', 15)}</button><button data-act="save" data-id="${x.id}" title="파일로 저장">${ic('download', 15)}</button><button data-act="copy" data-id="${x.id}" title="복사">${ic('copy', 15)}</button></span>`;
+      col += `<div class="line" data-mid="${x.id}">${bubbleHTML(x, me ? 'm' : 'o', j === 0)}${last ? `<span class="tm">${hhmm(x.ts)}</span>` : ''}${acts}</div>`;
+      const meta = [];
+      if (x.board) meta.push('보드에 추가됨');
+      if (x.tokens) meta.push(`약 ${fmtNum(x.tokens)} 토큰`);
+      if (x.status === 'stopped') meta.push('멈춤');
+      if (x.status === 'error') meta.push('실패');
+      if (meta.length) col += `<span class="meta">${meta.join(' · ')}</span>`;
+      if (x.roles) col += `<button class="btn roles-ok" data-act="confirmRoles" data-id="${x.id}">${ic('check', 15)} 이 담당으로 확정</button>`;
+    });
+    html += `<div class="grp${me ? ' me' : ''}">${me ? '' : (mm ? avatar(mm, 38) : '')}<div class="col">${col}</div></div>`;
+  }
+  const t = S.typing[r.id];
+  if (t) {
+    const tm = member(t.ai);
+    html += `<div class="grp">${avatar(tm, 38)}<div class="col"><span class="who"><b>${esc(tm ? tm.name : '')}</b>${t.label ? ' · ' + esc(t.label) : ''}</span><div class="line"><span class="bub typing" data-k="o" data-tail="1"><i></i><i></i><i></i></span><button class="stop tip" data-act="stop" data-tip="멈추기" aria-label="멈추기">${ic('stop', 16)}</button></div></div></div>`;
+  }
+  box.innerHTML = html;
+  shapeAll(box);
+  box.querySelectorAll('.att img').forEach(img => img.addEventListener('load', () => shape(img.closest('.bub')), { once: true }));
+  if (S.search.on && S.search.q) doSearch(false);
+  if (!keepScroll || atBottom) box.scrollTop = box.scrollHeight;
+}
+
+async function loadRoom(id) {
+  S.cur = id; localStorage.setItem('cur', id || '');
+  S.unread[id] = 0; S.reply = null; updateReply();
+  S.msgs = id ? await api(`/api/rooms/${id}/messages`) : [];
+  renderSide(); renderHeader(); renderMsgs();
+  if ($('#drawer').classList.contains('show')) renderDrawer();
+}
+
+// ---------- 입력 ----------
+const ta = () => $('#input');
+function autosize() { const t = ta(); t.style.height = 'auto'; t.style.height = Math.min(180, t.scrollHeight) + 'px'; }
+function updateReply() {
+  const b = $('#replyBar');
+  if (!S.reply) { b.classList.remove('show'); return; }
+  b.classList.add('show');
+  b.querySelector('.q').textContent = `${S.reply.name}에게 답장: ${S.reply.text}`;
+}
+function renderChips() {
+  $('#chips').innerHTML = S.files.map((f, i) => `<span class="chip">${f.thumb ? `<img src="${f.thumb}" alt="">` : ic('file', 14)}${esc(f.label)}<button class="ibtn" data-act="rmFile" data-i="${i}" style="width:20px;height:20px">${ic('x', 13)}</button></span>`).join('');
+}
+async function compressImage(file) {
+  if (!/^image\/(png|jpe?g|webp)$/.test(file.type)) return { blob: file, name: file.name };
+  const bmp = await createImageBitmap(file);
+  const max = 1568, s = Math.min(1, max / Math.max(bmp.width, bmp.height));
+  const cv = document.createElement('canvas'); cv.width = Math.round(bmp.width * s); cv.height = Math.round(bmp.height * s);
+  cv.getContext('2d').drawImage(bmp, 0, 0, cv.width, cv.height);
+  const blob = await new Promise(ok => cv.toBlob(ok, 'image/jpeg', 0.85));
+  return { blob: blob.size < file.size ? blob : file, name: file.name.replace(/\.\w+$/, '') + (blob.size < file.size ? '.jpg' : file.name.match(/\.\w+$/)[0]) };
+}
+async function addFiles(list) {
+  const r = room(); if (!r) return toast('톡방을 먼저 골라 주세요');
+  for (const f of list) {
+    try {
+      const { blob, name } = await compressImage(f);
+      const up = await api(`/api/rooms/${r.id}/upload?name=${encodeURIComponent(name)}`, { method: 'POST', body: blob, raw: true });
+      S.files.push({ name: up.name, label: name, thumb: /^image\//.test(f.type) ? URL.createObjectURL(blob) : null });
+    } catch (e) { toast('첨부 실패: ' + e.message); }
+  }
+  renderChips();
+}
+async function sendMsg() {
+  const r = room(); if (!r) return toast('톡방을 먼저 골라 주세요');
+  const text = ta().value.trim();
+  if (!text && !S.files.length) return;
+  if (S.busy.has(r.id)) return toast('아직 답하는 중이에요');
+  if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission();
+  try {
+    await api(`/api/rooms/${r.id}/send`, { body: { text, replyTo: S.reply && S.reply.id, files: S.files.map(f => f.name) } });
+    ta().value = ''; autosize(); S.files = []; renderChips(); S.reply = null; updateReply();
+  } catch (e) { toast(e.message); }
+}
+
+// ---------- 검색 ----------
+function clearMarks() { document.querySelectorAll('#msgs mark').forEach(mk => mk.replaceWith(document.createTextNode(mk.textContent))); document.querySelectorAll('#msgs .c').forEach(c => c.normalize()); }
+function doSearch(jump = true) {
+  clearMarks();
+  const q = S.search.q.trim().toLowerCase();
+  S.search.hits = [];
+  if (q) {
+    document.querySelectorAll('#msgs .c').forEach(c => {
+      const w = document.createTreeWalker(c, NodeFilter.SHOW_TEXT);
+      const nodes = []; while (w.nextNode()) nodes.push(w.currentNode);
+      for (const n of nodes) {
+        const t = n.textContent, low = t.toLowerCase();
+        let idx = low.indexOf(q); if (idx < 0) continue;
+        const frag = document.createDocumentFragment(); let last = 0;
+        while (idx >= 0) {
+          frag.append(t.slice(last, idx));
+          const mk = document.createElement('mark'); mk.textContent = t.slice(idx, idx + q.length); frag.append(mk); S.search.hits.push(mk);
+          last = idx + q.length; idx = low.indexOf(q, last);
+        }
+        frag.append(t.slice(last)); n.replaceWith(frag);
+      }
+    });
+  }
+  if (S.search.i >= S.search.hits.length) S.search.i = S.search.hits.length - 1;
+  if (S.search.i < 0) S.search.i = 0;
+  showHit(jump);
+}
+function showHit(jump) {
+  const h = S.search.hits;
+  $('#searchCnt').textContent = h.length ? `${S.search.i + 1}/${h.length}` : (S.search.q ? '없음' : '');
+  h.forEach((m, i) => m.classList.toggle('cur', i === S.search.i));
+  if (jump && h[S.search.i]) h[S.search.i].scrollIntoView({ block: 'center', behavior: 'smooth' });
+}
+
+// ---------- 서랍 ----------
+async function renderDrawer() {
+  const r = room(); const b = $('#dbody');
+  document.querySelectorAll('#drawer .tabs button').forEach(x => x.classList.toggle('on', x.dataset.tab === S.drawerTab));
+  if (!r) { b.innerHTML = ''; return; }
+  const files = S.msgs.flatMap(m => (m.files || []).map(f => ({ f, ts: m.ts })));
+  if (S.drawerTab === 'img') {
+    const im = files.filter(x => /\.(png|jpe?g|gif|webp)$/i.test(x.f)).reverse();
+    b.innerHTML = im.length ? `<div class="grid">${im.map(x => `<img src="/files/${r.id}/${encodeURIComponent(x.f)}" data-view alt="">`).join('')}</div>` : '<div class="dempty">공유된 사진이 없어요</div>';
+  } else if (S.drawerTab === 'file') {
+    const fl = files.filter(x => !/\.(png|jpe?g|gif|webp)$/i.test(x.f)).reverse();
+    b.innerHTML = fl.length ? fl.map(x => `<a class="drow" href="/files/${r.id}/${encodeURIComponent(x.f)}" target="_blank">${ic('file', 16)}<span>${esc(x.f.replace(/^[0-9a-f]{8}-/, ''))}</span></a>`).join('') : '<div class="dempty">공유된 파일이 없어요</div>';
+  } else if (S.drawerTab === 'link') {
+    const ls = [...new Set(S.msgs.flatMap(m => (m.text.match(/https?:\/\/[^\s<>"')]+/g) || [])))].reverse();
+    b.innerHTML = ls.length ? ls.map(l => `<a class="drow" href="${esc(l)}" target="_blank" rel="noopener">${ic('link', 16)}<span>${esc(l)}</span></a>`).join('') : '<div class="dempty">공유된 링크가 없어요</div>';
+  } else {
+    const months = await api(`/api/rooms/${r.id}/archive`).catch(() => []);
+    b.innerHTML = months.length ? months.map(mo => `<a class="drow" href="#" data-act="openArchive" data-month="${esc(mo)}">${ic('drawer', 16)}<span>${esc(mo)} 보관된 대화</span></a>`).join('') : '<div class="dempty">보관된 대화가 없어요.<br>기록 정리에서 60일 지난 대화를 압축 보관할 수 있어요.</div>';
+  }
+}
+
+// ---------- 메모 창 ----------
+function saveMemos() { localStorage.setItem('memos', JSON.stringify(S.memos)); }
+let zTop = 30;
+async function openMemo(spec) {
+  const key = spec.kind + ':' + spec.roomId + (spec.month || '');
+  let el = document.querySelector(`.memo[data-key="${CSS.escape(key)}"]`);
+  if (el) { el.style.zIndex = ++zTop; return; }
+  const rm = S.rooms.find(r => r.id === spec.roomId);
+  if (!rm) return;
+  let st = S.memos.find(m => m.key === key);
+  if (!st) { const n = document.querySelectorAll('.memo').length; st = { key, kind: spec.kind, roomId: spec.roomId, month: spec.month, x: 60 + n * 28, y: 70 + n * 28, w: 300, h: 280 }; S.memos.push(st); saveMemos(); }
+  el = document.createElement('div');
+  el.className = 'memo'; el.dataset.key = key;
+  Object.assign(el.style, { left: st.x + 'px', top: st.y + 'px', width: st.w + 'px', height: st.h + 'px', zIndex: ++zTop });
+  const isBoard = spec.kind === 'board';
+  el.innerHTML = `<div class="mh"><span style="color:#854F0B;display:flex">${ic('grip', 16)}</span><button class="ibtn" data-close title="닫기">${ic('x', 15)}</button></div>
+    <div class="mt">${esc(rm.name)}${isBoard ? '' : ` · ${esc(spec.month)} 보관`}</div><div class="ms">${isBoard ? '자동 저장돼요' : '읽기 전용'}</div>
+    <textarea spellcheck="false" ${isBoard ? '' : 'readonly'}></textarea>
+    ${isBoard ? '<div class="mf"><button data-roles>역할 정하기</button></div>' : ''}`;
+  $('#main').appendChild(el);
+  const txt = el.querySelector('textarea');
+  if (isBoard) {
+    txt.value = (await api(`/api/rooms/${rm.id}/board`)).text;
+    let t;
+    txt.addEventListener('input', () => {
+      el.querySelector('.ms').textContent = '저장 중…'; clearTimeout(t);
+      t = setTimeout(async () => { await api(`/api/rooms/${rm.id}/board`, { method: 'PUT', body: { text: txt.value, from: 'memo' } }); el.querySelector('.ms').textContent = '자동 저장됨'; }, 600);
+    });
+    el.querySelector('[data-roles]').onclick = async () => {
+      try { await api(`/api/rooms/${rm.id}/propose-roles`, { body: {} }); if (S.cur !== rm.id) loadRoom(rm.id); toast('담당 제안을 받는 중이에요'); } catch (e) { toast(e.message); }
+    };
+  } else {
+    const list = await api(`/api/rooms/${rm.id}/archive/${encodeURIComponent(spec.month)}`);
+    txt.value = list.filter(x => x.role !== 'system').map(x => `[${new Date(x.ts).toLocaleString('ko-KR')}] ${x.role === 'user' ? '나' : (member(x.ai) || { name: x.ai }).name}: ${x.text}`).join('\n\n');
+  }
+  el.addEventListener('mousedown', () => el.style.zIndex = ++zTop);
+  el.querySelector('[data-close]').onclick = () => { el.remove(); S.memos = S.memos.filter(m => m.key !== key); saveMemos(); };
+  const head = el.querySelector('.mh');
+  head.addEventListener('mousedown', e => {
+    if (e.target.closest('button')) return;
+    e.preventDefault();
+    const sx = e.clientX - el.offsetLeft, sy = e.clientY - el.offsetTop;
+    const mv = ev => {
+      const main = $('#main');
+      el.style.left = Math.max(0, Math.min(main.clientWidth - 60, ev.clientX - sx)) + 'px';
+      el.style.top = Math.max(0, Math.min(main.clientHeight - 40, ev.clientY - sy)) + 'px';
+    };
+    const upf = () => { removeEventListener('mousemove', mv); removeEventListener('mouseup', upf); st.x = el.offsetLeft; st.y = el.offsetTop; saveMemos(); };
+    addEventListener('mousemove', mv); addEventListener('mouseup', upf);
+  });
+  new ResizeObserver(() => { if (el.isConnected) { st.w = el.offsetWidth; st.h = el.offsetHeight; saveMemos(); } }).observe(el);
+}
+async function refreshBoardMemo(roomId) {
+  const el = document.querySelector(`.memo[data-key="${CSS.escape('board:' + roomId)}"]`);
+  if (!el) return;
+  const t = el.querySelector('textarea');
+  if (document.activeElement === t) return;
+  t.value = (await api(`/api/rooms/${roomId}/board`)).text;
+}
+
+// ---------- 팝업 ----------
+function closePop() { document.querySelectorAll('.pop,.scrim').forEach(x => x.remove()); }
+function pop(html, anchor, opts = {}) {
+  closePop();
+  const sc = document.createElement('div'); sc.className = 'scrim'; sc.onclick = closePop; document.body.appendChild(sc);
+  const p = document.createElement('div'); p.className = 'pop' + (opts.menu ? ' menu' : ''); p.innerHTML = html; document.body.appendChild(p);
+  const r = anchor ? anchor.getBoundingClientRect() : { left: innerWidth / 2 - 150, bottom: innerHeight / 3, right: innerWidth / 2 + 150, top: innerHeight / 3 };
+  let x = opts.alignRight ? r.right - p.offsetWidth : r.left, y = r.bottom + 6;
+  x = Math.max(8, Math.min(innerWidth - p.offsetWidth - 8, x));
+  if (y + p.offsetHeight > innerHeight - 8) y = Math.max(8, r.top - p.offsetHeight - 6);
+  Object.assign(p.style, { left: x + 'px', top: y + 'px' });
+  const f = p.querySelector('input[type=text],input[type=number]'); if (f) { f.focus(); f.select && f.select(); }
+  return p;
+}
+function askText(title, value, anchor, onOk, label = '이름') {
+  const p = pop(`<h3>${esc(title)}</h3><label>${esc(label)}</label><input type="text" value="${esc(value)}"><div class="btns"><button class="btn" data-x>취소</button><button class="btn pri" data-ok>확인</button></div>`, anchor);
+  const inp = p.querySelector('input');
+  const ok = async () => { const v = inp.value.trim(); if (!v) return; closePop(); try { await onOk(v); } catch (e) { toast(e.message); } };
+  p.querySelector('[data-ok]').onclick = ok; p.querySelector('[data-x]').onclick = closePop;
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) ok(); });
+}
+
+// ---------- 파일 저장 ----------
+const EXT = { js: 'js', javascript: 'js', ts: 'ts', typescript: 'ts', python: 'py', py: 'py', html: 'html', css: 'css', json: 'json', md: 'md', markdown: 'md', sh: 'sh', bash: 'sh', powershell: 'ps1', ps1: 'ps1', sql: 'sql', java: 'java', c: 'c', cpp: 'cpp', csv: 'csv', yaml: 'yml', yml: 'yml', xml: 'xml', txt: 'txt' };
+async function saveMessage(m, anchor) {
+  const r = room();
+  const blocks = [...m.text.matchAll(/```([\w+#.-]*)\n([\s\S]*?)```/g)];
+  let content = m.text, ext = 'md';
+  if (blocks.length === 1) { content = blocks[0][2]; ext = EXT[blocks[0][1].toLowerCase()] || 'txt'; }
+  const who = m.role === 'user' ? '나' : (member(m.ai) || { name: 'AI' }).name;
+  const suggested = `${r.name}-${who}.${ext}`.replace(/[\\/:*?"<>|]/g, '_');
+  if (window.showSaveFilePicker) {
+    try {
+      const h = await showSaveFilePicker({ suggestedName: suggested });
+      const w = await h.createWritable(); await w.write(content); await w.close();
+      return toast(`저장했어요: ${h.name}`);
+    } catch (e) { if (e.name === 'AbortError') return; }
+  }
+  askText('파일로 저장', `${S.home}\\Documents\\${suggested}`, anchor, async v => { const j = await api('/api/save', { body: { path: v, content } }); toast('저장했어요: ' + j.path); }, '저장할 전체 경로 (없는 폴더는 새로 만들어요)');
+}
+
+// ---------- 동작 ----------
+const actions = {
+  toggleSide() { $('#app').classList.toggle('collapsed'); localStorage.setItem('collapsed', $('#app').classList.contains('collapsed') ? '1' : ''); setTimeout(() => shapeAll(document), 50); },
+  renameWr(el) { askText('작업실 이름 바꾸기', S.config.workroomName, el, async v => { await api('/api/config', { body: { workroomName: v } }); }); },
+  renameRoom(el) { const r = room(); askText('톡방 이름 바꾸기', r.name, el, async v => { await api(`/api/rooms/${r.id}`, { method: 'PATCH', body: { name: v } }); }); },
+  newRoom(el) {
+    const ms = S.config.members.map(m => `<label class="chk"><input type="checkbox" value="${m.id}" checked>${avatar(m, 22)}${esc(m.name)}</label>`).join('');
+    const p = pop(`<h3>새 톡방</h3><label>이름</label><input type="text" placeholder="포트폴리오 사이트"><label>들어올 AI</label>${ms}<div class="btns"><button class="btn" data-x>취소</button><button class="btn pri" data-ok>만들기</button></div>`, el);
+    p.querySelector('[data-x]').onclick = closePop;
+    p.querySelector('[data-ok]').onclick = async () => {
+      const name = p.querySelector('input[type=text]').value.trim() || '새 톡방';
+      const members = [...p.querySelectorAll('input[type=checkbox]:checked')].map(x => x.value);
+      if (!members.length) return toast('AI를 한 명 이상 골라 주세요');
+      closePop();
+      const r = await api('/api/rooms', { body: { name, members } });
+      await refreshState(); await loadRoom(r.id); openMemo({ kind: 'board', roomId: r.id });
+      toast('보드에 목표를 적고 "역할 정하기"를 눌러 보세요');
+    };
+  },
+  roomMenu(el, id) {
+    const r = S.rooms.find(x => x.id === id);
+    const p = pop(`<button data-a="rn">${ic('pencil', 16)}이름 바꾸기</button><button data-a="mem">${ic('users', 16)}멤버 바꾸기</button><button data-a="del" style="color:var(--danger)">${ic('trash', 16)}톡방 지우기</button>`, el, { menu: true });
+    p.querySelector('[data-a=rn]').onclick = () => askText('톡방 이름 바꾸기', r.name, el, v => api(`/api/rooms/${id}`, { method: 'PATCH', body: { name: v } }));
+    p.querySelector('[data-a=mem]').onclick = () => {
+      const ms = S.config.members.map(m => `<label class="chk"><input type="checkbox" value="${m.id}" ${r.members.includes(m.id) ? 'checked' : ''}>${avatar(m, 22)}${esc(m.name)}</label>`).join('');
+      const q = pop(`<h3>멤버 바꾸기</h3>${ms}<div class="btns"><button class="btn" data-x>취소</button><button class="btn pri" data-ok>저장</button></div>`, el);
+      q.querySelector('[data-x]').onclick = closePop;
+      q.querySelector('[data-ok]').onclick = async () => { const members = [...q.querySelectorAll('input:checked')].map(x => x.value); closePop(); await api(`/api/rooms/${id}`, { method: 'PATCH', body: { members } }); };
+    };
+    p.querySelector('[data-a=del]').onclick = () => {
+      const q = pop(`<h3>톡방을 지울까요?</h3><p>"${esc(r.name)}" 대화가 목록에서 사라져요. 파일은 "기록 정리"를 할 때 완전히 지워져요.</p><div class="btns"><button class="btn" data-x>취소</button><button class="btn pri" data-ok>지우기</button></div>`, el);
+      q.querySelector('[data-x]').onclick = closePop;
+      q.querySelector('[data-ok]').onclick = async () => { closePop(); await api(`/api/rooms/${id}`, { method: 'DELETE' }); if (S.cur === id) { await refreshState(); loadRoom(S.rooms[0] && S.rooms[0].id); } };
+    };
+  },
+  memberMenu(el, id) {
+    const m = member(id); const st = S.status[id] || { state: 'unknown' };
+    const label = { ok: '연결됨', auth: '로그인이 필요해요', missing: 'CLI가 없어요', error: '오류가 났어요', unknown: '확인 중' }[st.state];
+    const p = pop(`<div class="note"><b style="color:var(--text)">${esc(m.name)}</b> · ${label}${st.note ? '<br>' + esc(st.note) : ''}</div><button data-a="photo">${ic('photo', 16)}프로필 사진 바꾸기</button>${m.avatar ? `<button data-a="reset">${ic('refresh', 16)}기본 로고로 되돌리기</button>` : ''}<button data-a="check">${ic('refresh', 16)}연결 다시 확인</button>${m.kind === 'custom' ? `<button data-a="del" style="color:var(--danger)">${ic('trash', 16)}이 AI 빼기</button>` : ''}`, el, { menu: true });
+    p.querySelector('[data-a=photo]').onclick = () => { closePop(); const f = document.createElement('input'); f.type = 'file'; f.accept = 'image/*'; f.onchange = async () => { const file = f.files[0]; if (!file) return; const ext = (file.name.split('.').pop() || 'png').toLowerCase(); await api(`/api/members/${id}/avatar?ext=${ext}`, { method: 'POST', body: file, raw: true }); }; f.click(); };
+    const rs = p.querySelector('[data-a=reset]'); if (rs) rs.onclick = async () => { closePop(); await api(`/api/members/${id}`, { method: 'PATCH', body: { resetAvatar: true } }); };
+    p.querySelector('[data-a=check]').onclick = async () => { closePop(); toast('연결 확인 중…'); S.status = await api('/api/status', { body: {} }); renderSide(); };
+    const dl = p.querySelector('[data-a=del]'); if (dl) dl.onclick = async () => { closePop(); await api(`/api/members/${id}`, { method: 'DELETE' }); };
+  },
+  addMember(el) {
+    const p = pop(`<h3>AI 추가</h3><label>이름</label><input type="text" placeholder="Pickle"><label>색</label><input type="color" value="#7F77DD" style="width:60px;height:30px;border:0;background:none"><label>연결 방식</label><select><option value="custom">직접 명령어 (표준입력으로 질문, 표준출력으로 답)</option><option value="claude">Claude CLI</option><option value="codex">Codex CLI (GPT)</option><option value="gemini">Gemini CLI</option></select><label>명령어 (직접 명령어일 때)</label><input type="text" data-cmd placeholder="예: pickle ask"><p style="margin-top:8px">API나 CLI가 없는 서비스는 연결할 수 없어요.</p><div class="btns"><button class="btn" data-x>취소</button><button class="btn pri" data-ok>추가</button></div>`, el);
+    p.querySelector('[data-x]').onclick = closePop;
+    p.querySelector('[data-ok]').onclick = async () => {
+      const name = p.querySelector('input[type=text]').value.trim(); if (!name) return toast('이름을 적어 주세요');
+      closePop();
+      await api('/api/members', { body: { name, color: p.querySelector('input[type=color]').value, kind: p.querySelector('select').value, command: p.querySelector('[data-cmd]').value } });
+    };
+  },
+  async collab(el) {
+    const r = room(); if (!r) return;
+    if (r.collab) { await api(`/api/rooms/${r.id}`, { method: 'PATCH', body: { collab: false } }); return toast('협업 모드를 껐어요'); }
+    const est = await api(`/api/rooms/${r.id}/estimate`).catch(() => ({ perMessage: 0 }));
+    const p = pop(`<h3>${ic('users', 17)}협업 모드 켤까요?</h3><p>AI가 이 방에서 다른 AI가 한 말까지 읽고 이어서 작업해요. 분담 작업할 때 좋아요. 대신 오늘 대화가 길수록 사용량이 늘어요.</p><div class="est"><span>예상 추가 사용량</span><b>메시지당 약 +${est.perMessage.toLocaleString()} 토큰</b></div><div class="btns"><button class="btn" data-x>취소</button><button class="btn pri" data-ok>실행</button></div>`, el, { alignRight: true });
+    p.querySelector('[data-x]').onclick = closePop;
+    p.querySelector('[data-ok]').onclick = async () => { closePop(); await api(`/api/rooms/${r.id}`, { method: 'PATCH', body: { collab: true } }); toast('협업 모드를 켰어요'); };
+  },
+  search() {
+    S.search.on = !S.search.on;
+    $('#searchBar').classList.toggle('show', S.search.on);
+    $('#searchBtn').classList.toggle('on', S.search.on);
+    if (S.search.on) $('#searchInput').focus(); else { S.search.q = ''; $('#searchInput').value = ''; clearMarks(); $('#searchCnt').textContent = ''; }
+  },
+  drawer() { const d = $('#drawer'); d.classList.toggle('show'); $('#drawerBtn').classList.toggle('on', d.classList.contains('show')); if (d.classList.contains('show')) renderDrawer(); },
+  async stop() { const r = room(); if (r) await api(`/api/rooms/${r.id}/stop`, { body: {} }); },
+  reply(el, id) {
+    const m = S.msgs.find(x => x.id === id); if (!m) return;
+    S.reply = { id, name: m.role === 'user' ? '내 메시지' : (member(m.ai) || {}).name, text: m.text.replace(/\s+/g, ' ').slice(0, 60) };
+    updateReply(); ta().focus();
+  },
+  save(el, id) { const m = S.msgs.find(x => x.id === id); if (m) saveMessage(m, el); },
+  async copy(el, id) { const m = S.msgs.find(x => x.id === id); if (m) { await navigator.clipboard.writeText(m.text); toast('복사했어요'); } },
+  async confirmRoles(el, id) {
+    const m = S.msgs.find(x => x.id === id); if (!m || !m.roles) return;
+    await api(`/api/rooms/${S.cur}/roles`, { body: { roles: m.roles } });
+    toast('담당을 보드에 저장했어요');
+  },
+  async cleanup(el) {
+    const { items } = await api('/api/cleanup');
+    if (!items.length) { pop(`<h3>${ic('broom', 17)}기록 정리</h3><p>지금은 정리할 게 없어요.</p><div class="btns"><button class="btn pri" data-x>확인</button></div>`, el).querySelector('[data-x]').onclick = closePop; return; }
+    const total = items.reduce((s, x) => s + x.bytes, 0);
+    const kb = b => b > 1048576 ? (b / 1048576).toFixed(1) + 'MB' : Math.max(1, Math.round(b / 1024)) + 'KB';
+    const p = pop(`<h3>${ic('broom', 17)}기록 정리</h3><p>필요 없는 것만 정리해요. 오래된 대화는 지우지 않고 압축해서 서랍의 "보관함"에 둬요.</p><div class="list">${items.map(x => `<div><span>${esc(x.label)}</span><span>${kb(x.bytes)}</span></div>`).join('')}</div><div class="est"><span>줄어드는 용량</span><b>약 ${kb(total)}</b></div><div class="btns"><button class="btn" data-x>취소</button><button class="btn pri" data-ok>정리하기</button></div>`, el);
+    p.querySelector('[data-x]').onclick = closePop;
+    p.querySelector('[data-ok]').onclick = async () => { closePop(); try { await api('/api/cleanup', { body: {} }); toast('정리했어요'); if (S.cur) loadRoom(S.cur); } catch (e) { toast(e.message); } };
+  },
+  goals(el) {
+    const rows = S.config.members.map(m => { const g = S.config.goals[m.id] || { unit: 'tokens', limit: 200000 }; return `<label>${esc(m.name)} 하루 목표 (${g.unit === 'calls' ? '회' : '토큰'})</label><input type="number" min="1" data-g="${m.id}" data-u="${g.unit}" value="${g.limit}">`; }).join('');
+    const p = pop(`<h3>${ic('chart', 17)}하루 목표 정하기</h3><p>Claude·GPT는 남은 한도를 정확히 알 수 없어서, 네가 정한 목표 대비 얼마나 썼는지로 보여줘요. Gemini는 하루 1,000회가 공식 한도예요.</p>${rows}<div class="btns"><button class="btn" data-x>취소</button><button class="btn pri" data-ok>저장</button></div>`, el);
+    p.querySelector('[data-x]').onclick = closePop;
+    p.querySelector('[data-ok]').onclick = async () => { const goals = {}; p.querySelectorAll('[data-g]').forEach(i => goals[i.dataset.g] = { unit: i.dataset.u, limit: +i.value }); closePop(); await api('/api/config', { body: { goals } }); };
+  },
+  openArchive(el) { openMemo({ kind: 'archive', roomId: S.cur, month: el.dataset.month }); },
+  rmFile(el) { S.files.splice(+el.dataset.i, 1); renderChips(); },
+  cancelReply() { S.reply = null; updateReply(); },
+};
+
+document.addEventListener('click', e => {
+  const v = e.target.closest('[data-view]');
+  if (v) { const d = document.createElement('div'); d.className = 'viewer'; d.innerHTML = `<img src="${v.src}" alt="">`; d.onclick = () => d.remove(); document.body.appendChild(d); return; }
+  const secH = e.target.closest('.sec-h');
+  const a = e.target.closest('[data-act]');
+  if (a && actions[a.dataset.act]) { e.preventDefault(); return actions[a.dataset.act](a, a.dataset.id); }
+  if (secH && secH.parentElement.dataset.sec) { const k = secH.parentElement.dataset.sec; S.secs[k] = !S.secs[k]; localStorage.setItem('secs', JSON.stringify(S.secs)); secH.parentElement.classList.toggle('closed'); return; }
+  const it = e.target.closest('[data-room]'); if (it) return loadRoom(it.dataset.room);
+  const bd = e.target.closest('[data-board]'); if (bd) return openMemo({ kind: 'board', roomId: bd.dataset.board });
+  const mw = e.target.closest('[data-member]'); if (mw) return actions.memberMenu(mw, mw.dataset.member);
+  const tab = e.target.closest('#drawer .tabs button'); if (tab) { S.drawerTab = tab.dataset.tab; renderDrawer(); }
+});
+document.addEventListener('contextmenu', e => { const it = e.target.closest('[data-room]'); if (it) { e.preventDefault(); actions.roomMenu(it, it.dataset.room); } });
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { closePop(); document.querySelector('.viewer')?.remove(); }
+  if ((e.ctrlKey || e.metaKey) && e.key === 'f' && room()) { e.preventDefault(); if (!S.search.on) actions.search(); else $('#searchInput').focus(); }
+});
+
+// ---------- 실시간 ----------
+async function refreshState() {
+  const s = await api('/api/state');
+  S.config = s.config; S.rooms = s.rooms; S.status = s.status; S.usage = s.usage; S.busy = new Set(s.busy); S.home = s.home || '';
+  renderSide(); renderHeader();
+}
+function notify(roomId, m) {
+  if (!('Notification' in window) || Notification.permission !== 'granted') return;
+  if (!document.hidden && roomId === S.cur) return;
+  const mm = member(m.ai); const r = S.rooms.find(x => x.id === roomId);
+  try { new Notification(`${mm ? mm.name : 'AI'} · ${r ? r.name : ''}`, { body: m.text.slice(0, 100), tag: roomId }); } catch { }
+}
+function connect() {
+  const es = new EventSource('/api/events');
+  es.onmessage = async ev => {
+    const d = JSON.parse(ev.data);
+    if (d.type === 'message') {
+      if (d.roomId === S.cur) { S.msgs.push(d.msg); renderMsgs(true); if ($('#drawer').classList.contains('show')) renderDrawer(); }
+      else if (d.msg.role === 'ai') { S.unread[d.roomId] = (S.unread[d.roomId] || 0) + 1; renderSide(); }
+      if (d.msg.role === 'ai' && !d.msg.status) notify(d.roomId, d.msg);
+    } else if (d.type === 'typing') {
+      if (d.on) S.typing[d.roomId] = { ai: d.ai, label: d.label }; else if (S.typing[d.roomId] && S.typing[d.roomId].ai === d.ai) delete S.typing[d.roomId];
+      if (d.roomId === S.cur) renderMsgs(true);
+    } else if (d.type === 'busy') { d.on ? S.busy.add(d.roomId) : S.busy.delete(d.roomId); if (!d.on) { delete S.typing[d.roomId]; if (d.roomId === S.cur) renderMsgs(true); } }
+    else if (d.type === 'status') { S.status = d.status; renderSide(); }
+    else if (d.type === 'usage') { S.usage = d.usage; renderUsage(); }
+    else if (d.type === 'board') { if (d.from !== 'memo') refreshBoardMemo(d.roomId); }
+    else if (d.type === 'config' || d.type === 'rooms') { await refreshState(); renderMsgs(true); }
+  };
+  es.onerror = () => { es.close(); setTimeout(async () => { try { await refreshState(); if (S.cur) S.msgs = await api(`/api/rooms/${S.cur}/messages`); renderMsgs(true); } catch { } connect(); }, 2000); };
+}
+
+// ---------- 시작 ----------
+(async function init() {
+  if (localStorage.getItem('collapsed')) $('#app').classList.add('collapsed');
+  $('#input').addEventListener('input', autosize);
+  $('#input').addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); sendMsg(); }
+  });
+  $('#input').addEventListener('paste', e => { const fs = [...(e.clipboardData?.files || [])]; if (fs.length) { e.preventDefault(); addFiles(fs); } });
+  $('#fileInput').addEventListener('change', e => { addFiles([...e.target.files]); e.target.value = ''; });
+  $('#searchInput').addEventListener('input', e => { S.search.q = e.target.value; S.search.i = 0; doSearch(true); });
+  $('#searchInput').addEventListener('keydown', e => { if (e.key === 'Enter') { S.search.i = (S.search.i + (e.shiftKey ? -1 : 1) + S.search.hits.length) % Math.max(1, S.search.hits.length); showHit(true); } });
+  $('#main').addEventListener('dragover', e => e.preventDefault());
+  $('#main').addEventListener('drop', e => { e.preventDefault(); if (e.dataTransfer.files.length) addFiles([...e.dataTransfer.files]); });
+  await refreshState();
+  if (!S.rooms.find(r => r.id === S.cur)) S.cur = S.rooms[0] ? S.rooms[0].id : null;
+  await loadRoom(S.cur);
+  for (const m of [...S.memos]) if (S.rooms.find(r => r.id === m.roomId)) openMemo(m); else S.memos = S.memos.filter(x => x !== m);
+  connect();
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => { });
+})();
