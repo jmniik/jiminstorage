@@ -173,7 +173,7 @@ async function askAI(m, sys, prompt, o = {}) {
 
 // ---------- 연결 상태 ----------
 const status = {};
-const loginHint = m => ({ claude: '터미널에서 claude auth login 실행', codex: '터미널에서 codex login 실행', gemini: '터미널에서 gemini 실행 후 Google로 로그인' }[m.kind] || '명령어를 확인해 주세요');
+const loginHint = m => ({ claude: '터미널에서 claude.cmd auth login 실행', codex: '터미널에서 codex.cmd login 실행', gemini: '터미널에서 gemini.cmd 실행 후 Google로 로그인' }[m.kind] || '명령어를 확인해 주세요');
 async function checkStatus() {
   for (const m of config.members) {
     const spec = cliSpec(m.kind);
