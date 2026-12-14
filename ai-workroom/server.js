@@ -437,7 +437,7 @@ async function api(req, res, u) {
     return;
   }
   if (seg[0] === 'state' && M === 'GET')
-    return send(res, 200, { config, rooms: rooms.filter(r => !r.deleted), status, usage: usage[day()] || {}, busy: [...busy.keys()] });
+    return send(res, 200, { config, rooms: rooms.filter(r => !r.deleted), status, usage: usage[day()] || {}, busy: [...busy.keys()], home: os.homedir() });
   if (seg[0] === 'config' && M === 'POST') {
     const b = await readJSONBody(req);
     if (typeof b.workroomName === 'string' && b.workroomName.trim()) config.workroomName = b.workroomName.trim().slice(0, 40);
