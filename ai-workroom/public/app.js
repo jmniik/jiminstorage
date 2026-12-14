@@ -192,7 +192,7 @@ function renderMsgs(keepScroll) {
       if (x.status === 'stopped') meta.push('멈춤');
       if (x.status === 'error') meta.push('실패');
       if (meta.length) col += `<span class="meta">${meta.join(' · ')}</span>`;
-      if (x.roles) col += `<button class="btn roles-ok" data-act="confirmRoles" data-id="${x.id}">${ic('check', 15)} 이 담당으로 확정</button>`;
+      if (x.roles && JSON.stringify(x.roles) !== JSON.stringify(r.roles || {})) col += `<button class="btn roles-ok" data-act="confirmRoles" data-id="${x.id}">${ic('check', 15)} 이 담당으로 확정</button>`;
     });
     html += `<div class="grp${me ? ' me' : ''}">${me ? '' : (mm ? avatar(mm, 38) : '')}<div class="col">${col}</div></div>`;
   }
