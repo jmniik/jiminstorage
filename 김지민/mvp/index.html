@@ -260,10 +260,32 @@
     }
 
     form.addEventListener('change', () => update());
+    // 완성한 코스를 Supabase likes 표에 1줄 남긴다 (정책: 누구나 추가만).
+    // 같은 조합을 연달아 누르면 한 번만 남긴다.
+    let lastSaved = '';
+    function saveCourse() {
+      const formData = new FormData(form);
+      const [see, eat, walk] = stages.map(({key, places}) => places[Number(formData.get(key))].name);
+      const combo = [see, eat, walk].join('|');
+      if (combo === lastSaved) return;
+      lastSaved = combo;
+      fetch(SUPABASE_URL + '/rest/v1/likes', {
+        method: 'POST',
+        headers: {apikey: SUPABASE_KEY, 'Content-Type': 'application/json', Prefer: 'return=minimal'},
+        body: JSON.stringify({see_place: see, eat_place: eat, walk_place: walk})
+      }).then(res => {
+        if (!res.ok) throw new Error('likes ' + res.status);
+      }).catch(error => {
+        lastSaved = '';
+        console.error(error);
+      });
+    }
+
     form.addEventListener('submit', event => {
       event.preventDefault();
       if (build.disabled) return;
       update(true);
+      saveCourse();
       heading.focus();
     });
     document.querySelector('#clear-selection').addEventListener('click', () => {
