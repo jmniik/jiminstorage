@@ -129,9 +129,13 @@ async function askAI(m, sys, prompt, o = {}) {
   const spec = cliSpec(m.kind);
   let r, text = '', tokens = 0, error = '';
   if (m.kind === 'claude') {
-    const args = ['-p', '--output-format', 'json', '--no-session-persistence', '--system-prompt', sys, '--tools', imgs.length ? 'Read' : ''];
+    // 지시문에 따옴표·줄바꿈이 있으면 윈도우 인자 전달이 깨져서 --tools가 무시된다(도구 전부 로드 → 토큰 폭증). 그래서 파일로 넘긴다.
+    const sysFile = path.join(DATA, '_work', 'sys-' + uid() + '.txt');
+    mk(path.dirname(sysFile)); fs.writeFileSync(sysFile, sys, 'utf8');
+    const args = ['-p', '--output-format', 'json', '--no-session-persistence', '--strict-mcp-config', '--tools', imgs.length ? 'Read' : '', '--system-prompt-file', sysFile];
     const body = prompt + (imgs.length ? '\n\n[첨부 이미지] ' + imgs.map(f => './' + f).join(', ') + ' (Read 도구로 열어서 봐)' : '');
     r = await run(spec.bin, args, { cwd: o.cwd, input: body, onSpawn: o.onSpawn });
+    fs.rmSync(sysFile, { force: true });
     const j = firstJSON(r.out);
     if (j) {
       text = j.result || '';
@@ -287,7 +291,10 @@ async function maybeSummarize(room, st) {
   const days = [...new Set(list.filter(x => x.role !== 'system').map(x => day(new Date(x.ts))))]
     .filter(d => d < t && !room.summarized.includes(d) && !summaryFailed.has(room.id + d)).sort();
   if (!days.length) return;
-  const sm = memberById(config.summarizer) || roomMembers(room)[0];
+  // 요약 담당(기본 Gemini)이 연결 안 돼 있으면 연결된 다른 AI가 대신 요약한다
+  const okM = m => m && (!status[m.id] || status[m.id].state === 'ok');
+  const pref = memberById(config.summarizer);
+  const sm = okM(pref) ? pref : (roomMembers(room).find(okM) || config.members.find(okM));
   if (!sm) return;
   for (const d of days) {
     if (st.stop) return;
