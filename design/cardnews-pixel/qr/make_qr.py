@@ -13,7 +13,7 @@ URL = sys.argv[1] if len(sys.argv) > 1 else "https://example.com"
 S = 4                 # 원본 1px -> 출력 4px
 SEED = 7
 WHITE = np.array([255, 255, 255], np.uint8)
-BLACK = np.array([20, 20, 20], np.uint8)     # 진짜 QR 점
+BLACK = np.array([0, 0, 0], np.uint8)     # 진짜 QR 점
 DECO = np.array([178, 178, 178], np.uint8)   # 장식 점 (연회색)
 
 src = np.array(Image.open(os.path.join(HERE, "character.png")).convert("RGB")).astype(np.int32)
@@ -80,7 +80,7 @@ def place(mask):
     return ox, oy, cell
 
 
-def draw(img, region_big, ox, oy, cell, density, seed):
+def draw(img, region_big, ox, oy, cell, density, seed, deco=DECO, gap=GAP):
     """region 안을 QR 격자에 맞춰 장식 점으로 채우고, 가운데에 진짜 QR을 그림."""
     rng = np.random.default_rng(seed)
     pad = max(1, cell // 7)
@@ -94,15 +94,15 @@ def draw(img, region_big, ox, oy, cell, density, seed):
 
     for i in range(-(oy // cell) - 1, (Hb - oy) // cell + 1):
         for j in range(-(ox // cell) - 1, (Wb - ox) // cell + 1):
-            if -GAP <= i < N + GAP and -GAP <= j < N + GAP:
+            if -gap <= i < N + gap and -gap <= j < N + gap:
                 continue
             y, x = oy + i * cell, ox + j * cell
             if y < 0 or x < 0 or y + cell > Hb or x + cell > Wb:
                 continue
             if inner[y:y + cell, x:x + cell].all() and rng.random() < density:
-                dot(i, j, DECO)
-    y0, x0 = oy - GAP * cell, ox - GAP * cell
-    img[y0:y0 + (N + 2 * GAP) * cell, x0:x0 + (N + 2 * GAP) * cell] = WHITE
+                dot(i, j, deco)
+    y0, x0 = oy - gap * cell, ox - gap * cell
+    img[y0:y0 + (N + 2 * gap) * cell, x0:x0 + (N + 2 * gap) * cell] = WHITE
     for i in range(N):
         for j in range(N):
             if Q[i, j]:
@@ -111,7 +111,12 @@ def draw(img, region_big, ox, oy, cell, density, seed):
 
 def save(img, name):
     p = os.path.join(HERE, "out", name)
-    Image.fromarray(img).save(p)
+    for t in range(10):   # OneDrive가 잠깐 파일을 잡고 있을 때 재시도
+        try:
+            Image.fromarray(img).save(p)
+            break
+        except OSError:
+            import time; time.sleep(1)
     return p
 
 
@@ -141,7 +146,7 @@ def make_B():
 
 
 # ---- C: 전구+얼굴만 QR, 나선·팔·다리는 회색 + 원래 테두리 --------------------
-PART_GRAY = np.array([196, 196, 196], np.uint8)
+PART_GRAY = np.array([255, 255, 255], np.uint8)   # 나선·팔·다리 채우기 (흰색)
 
 
 def bulb_face_region():
@@ -160,22 +165,35 @@ def bulb_face_region():
     return R & char, lab_ == top
 
 
-SCREW_LINE = np.array([110, 110, 110], np.uint8)
+C_GAP = int(os.environ.get("C_GAP", 1))
+SCREW_LINE = BLACK
 
 
 def make_C():
     R, screw = bulb_face_region()
     img = np.full((H * S, W * S, 3), 255, np.uint8)
-    img[up(char & ~R)] = PART_GRAY                      # 나선·팔·다리 회색
+    img[up(char & ~R)] = PART_GRAY                      # 나선·팔·다리 흰색
     img[up(screw & (lum < 160))] = SCREW_LINE           # 나선 줄무늬 (원본 두께 그대로)
     ox, oy, cell = place(cv2.erode(R.astype(np.uint8), np.ones((3, 3), np.uint8)).astype(bool))
-    draw(img, up(R), ox, oy, cell, 0.42, SEED)
+    draw(img, up(R), ox, oy, cell, 0.45, SEED, deco=BLACK, gap=C_GAP)   # 꾸밈 점도 검정 -> 전체가 동그란 QR
     img[up(outline & ~R)] = BLACK                       # 원래 두께 테두리 (QR 영역 안쪽 선은 뺌)
     return save(img, "C_bulb_face.png"), cell
 
 
+# ---- D: C와 같고, 나선·팔·다리만 원본 캐릭터 색 ---------------------------
+def make_D():
+    R, _ = bulb_face_region()
+    img = np.full((H * S, W * S, 3), 255, np.uint8)
+    parts = up(char & ~R)
+    img[parts] = np.repeat(np.repeat(src.astype(np.uint8), S, 0), S, 1)[parts]   # 원본 색 그대로
+    ox, oy, cell = place(cv2.erode(R.astype(np.uint8), np.ones((3, 3), np.uint8)).astype(bool))
+    draw(img, up(R), ox, oy, cell, 0.45, SEED, deco=BLACK, gap=C_GAP)
+    img[up(outline & ~R)] = BLACK
+    return save(img, "D_color_parts.png"), cell
+
+
 if __name__ == "__main__":
     print("URL:", URL, "| QR", N, "x", N, "modules, EC=H")
-    for f in (make_A, make_B, make_C):
+    for f in (make_A, make_B, make_C, make_D):
         p, cell = f()
         print(os.path.basename(p), "module", cell, "px, QR side", cell * N, "px of width", W * S)
