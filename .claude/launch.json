@@ -60,6 +60,18 @@
         "C:/Users/LGPC/AppData/Local/AXC_team5/김지민/mvp/v0"
       ],
       "port": 8769
+    },
+    {
+      "name": "reels-test",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8770",
+        "--directory",
+        "C:/Users/LGPC/AppData/Local/Temp/claude/4a9ab2a770b1dcbf/e81eef19-e146-4d6e-aedc-7bb7b1541bf4/scratchpad/merge/srv"
+      ],
+      "port": 8770
     }
   ]
 }
