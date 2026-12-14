@@ -140,8 +140,38 @@ def make_B():
     return save(img, "B_silhouette.png"), cell
 
 
+# ---- C: 전구+얼굴만 QR, 나선·팔·다리는 회색 + 원래 테두리 --------------------
+PART_GRAY = np.array([196, 196, 196], np.uint8)
+
+
+def bulb_face_region():
+    # 테두리로 나뉜 안쪽 덩어리: 큰 순서로 전구 유리, 얼굴, 나선(맨 위) -> 나선 빼고 2개
+    inner = (char & (lum >= 70)).astype(np.uint8)
+    n, lab_, st, cen = cv2.connectedComponentsWithStats(inner, connectivity=4)
+    big3 = sorted(range(1, n), key=lambda i: -st[i, 4])[:3]
+    top = min(big3, key=lambda i: cen[i][1])
+    R = np.isin(lab_, [i for i in big3 if i != top]).astype(np.uint8)
+    R = cv2.morphologyEx(R, cv2.MORPH_CLOSE, np.ones((9, 9), np.uint8))   # 전구-얼굴 사이 선 메우기
+    # 구멍(눈·입·볼·하이라이트) 메우기
+    ff = R.copy()
+    mask = np.zeros((H + 2, W + 2), np.uint8)
+    cv2.floodFill(ff, mask, (0, 0), 1)
+    R = (R | (1 - ff)).astype(bool)
+    return R & char
+
+
+def make_C():
+    R = bulb_face_region()
+    img = np.full((H * S, W * S, 3), 255, np.uint8)
+    img[up(char & ~R)] = PART_GRAY                      # 나선·팔·다리 회색
+    ox, oy, cell = place(cv2.erode(R.astype(np.uint8), np.ones((3, 3), np.uint8)).astype(bool))
+    draw(img, up(R), ox, oy, cell, 0.42, SEED)
+    img[up(outline & ~R)] = BLACK                       # 원래 두께 테두리 (QR 영역 안쪽 선은 뺌)
+    return save(img, "C_bulb_face.png"), cell
+
+
 if __name__ == "__main__":
     print("URL:", URL, "| QR", N, "x", N, "modules, EC=H")
-    for f in (make_A, make_B):
+    for f in (make_A, make_B, make_C):
         p, cell = f()
         print(os.path.basename(p), "module", cell, "px, QR side", cell * N, "px of width", W * S)
