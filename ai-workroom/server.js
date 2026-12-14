@@ -1,0 +1,590 @@
+'use strict';
+// AI 작업실 서버: 이 PC(127.0.0.1)에서만 열린다. 의존성 없음 (Node 내장 모듈만 사용).
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const os = require('os');
+const zlib = require('zlib');
+const crypto = require('crypto');
+const { spawn } = require('child_process');
+
+const PORT = +process.env.WORKROOM_PORT || 4517;
+const HOST = '127.0.0.1';
+const PUB = path.join(__dirname, 'public');
+const DATA = process.env.WORKROOM_DATA || path.join(os.homedir(), 'ai-workroom-data');
+const NPM = path.join(process.env.APPDATA || '', 'npm', 'node_modules');
+const NODE = process.execPath;
+
+// ---------- 저장소 ----------
+const mk = d => fs.mkdirSync(d, { recursive: true });
+['rooms', 'avatars', 'archive'].forEach(d => mk(path.join(DATA, d)));
+const readJSON = (f, def) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return def; } };
+const writeJSON = (f, v) => { fs.writeFileSync(f + '.tmp', JSON.stringify(v, null, 2)); fs.renameSync(f + '.tmp', f); };
+const exists = p => { try { fs.accessSync(p); return true; } catch { return false; } };
+const F = { config: path.join(DATA, 'config.json'), rooms: path.join(DATA, 'rooms.json'), usage: path.join(DATA, 'usage.json') };
+
+const DEFAULT_MEMBERS = [
+  { id: 'claude', name: 'Claude', kind: 'claude', color: '#D97757', logo: 'claude', aliases: ['클로드'] },
+  { id: 'gpt', name: 'GPT', kind: 'codex', color: '#10A37F', logo: 'openai', aliases: ['지피티', 'chatgpt', 'codex'] },
+  { id: 'gemini', name: 'Gemini', kind: 'gemini', color: '#4E7CF6', logo: 'googlegemini', aliases: ['제미나이', '재미나이'] },
+];
+let config = readJSON(F.config, null) || {
+  workroomName: '내 작업실',
+  members: DEFAULT_MEMBERS,
+  goals: { claude: { unit: 'tokens', limit: 200000 }, gpt: { unit: 'tokens', limit: 200000 }, gemini: { unit: 'calls', limit: 1000 } },
+  summarizer: 'gemini',
+};
+let rooms = readJSON(F.rooms, []);
+let usage = readJSON(F.usage, {});
+const saveConfig = () => writeJSON(F.config, config);
+const saveRooms = () => writeJSON(F.rooms, rooms);
+const saveUsage = () => writeJSON(F.usage, usage);
+saveConfig();
+
+const uid = () => Date.now().toString(36) + crypto.randomBytes(3).toString('hex');
+const day = (d = new Date()) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+const roomDir = id => path.join(DATA, 'rooms', id);
+const filesDir = id => { const d = path.join(roomDir(id), 'files'); mk(d); return d; };
+const memberById = id => config.members.find(m => m.id === id);
+const roomById = id => rooms.find(r => r.id === id && !r.deleted);
+
+const msgCache = new Map();
+function msgs(id) {
+  if (!msgCache.has(id)) msgCache.set(id, readJSON(path.join(roomDir(id), 'messages.json'), []));
+  return msgCache.get(id);
+}
+const saveMsgs = id => { mk(roomDir(id)); writeJSON(path.join(roomDir(id), 'messages.json'), msgs(id)); };
+
+// ---------- 프로젝트 보드 (md, "## 섹션") ----------
+const BOARD_TPL = '## 목표\n\n## 담당\n\n## 최근 변경\n\n## 지난 요약\n';
+const board = id => { try { return fs.readFileSync(path.join(roomDir(id), 'board.md'), 'utf8'); } catch { return BOARD_TPL; } };
+const setBoard = (id, t) => { mk(roomDir(id)); fs.writeFileSync(path.join(roomDir(id), 'board.md'), t); };
+function parseBoard(t) {
+  const out = [{ h: null, lines: [] }];
+  for (const l of t.split(/\r?\n/)) {
+    if (/^## /.test(l)) out.push({ h: l.slice(3).trim(), lines: [] });
+    else out[out.length - 1].lines.push(l);
+  }
+  return out;
+}
+function joinBoard(secs) {
+  return secs.filter(s => s.h !== null || s.lines.some(l => l.trim()))
+    .map(s => (s.h !== null ? '## ' + s.h + '\n' : '') + s.lines.join('\n').replace(/^\n+|\n+$/g, '') + '\n')
+    .join('\n');
+}
+function editSection(id, name, fn) {
+  const secs = parseBoard(board(id));
+  let s = secs.find(v => v.h === name);
+  if (!s) { s = { h: name, lines: [] }; secs.push(s); }
+  s.lines = fn(s.lines.filter(l => l.trim() !== ''));
+  setBoard(id, joinBoard(secs));
+  broadcast({ type: 'board', roomId: id });
+}
+function boardForPrompt(id) {
+  const secs = parseBoard(board(id));
+  const sum = secs.find(s => s.h === '지난 요약');
+  if (sum) { const t = sum.lines.join('\n'); if (t.length > 3000) sum.lines = ['(오래된 요약 생략)', t.slice(-3000)]; }
+  return joinBoard(secs).trim() || '(비어 있음)';
+}
+
+// ---------- 실시간 알림 (SSE) ----------
+const clients = new Set();
+function broadcast(ev) { const s = 'data: ' + JSON.stringify(ev) + '\n\n'; for (const c of clients) c.write(s); }
+
+// ---------- CLI 호출 ----------
+function cliSpec(kind) {
+  if (kind === 'claude') return { bin: path.join(NPM, '@anthropic-ai', 'claude-code', 'bin', 'claude.exe'), pre: [] };
+  if (kind === 'codex') return { bin: NODE, pre: [path.join(NPM, '@openai', 'codex', 'bin', 'codex.js')] };
+  if (kind === 'gemini') return { bin: NODE, pre: [path.join(NPM, '@google', 'gemini-cli', 'bundle', 'gemini.js')] };
+  return null;
+}
+function killTree(p) {
+  if (!p || p.exitCode !== null) return;
+  p._killed = true;
+  spawn('taskkill', ['/PID', String(p.pid), '/T', '/F'], { windowsHide: true });
+}
+function run(bin, args, { cwd, input, timeout = 300000, onSpawn, shell = false } = {}) {
+  return new Promise(res => {
+    let out = '', err = '', done = false;
+    let p;
+    try {
+      p = spawn(bin, args, { cwd, shell, windowsHide: true, env: { ...process.env, NO_COLOR: '1', FORCE_COLOR: '0' } });
+    } catch (e) { return res({ code: -1, out: '', err: String(e) }); }
+    if (onSpawn) onSpawn(p);
+    const t = setTimeout(() => killTree(p), timeout);
+    p.stdout.setEncoding('utf8'); p.stderr.setEncoding('utf8');
+    p.stdout.on('data', d => out += d);
+    p.stderr.on('data', d => err += d);
+    const fin = r => { if (done) return; done = true; clearTimeout(t); res(r); };
+    p.on('error', e => fin({ code: -1, out, err: err + String(e) }));
+    p.on('close', code => fin({ code, out, err, killed: !!p._killed }));
+    p.stdin.on('error', () => {});
+    p.stdin.end(input == null ? '' : input);
+  });
+}
+const firstJSON = s => { const i = s.indexOf('{'); if (i < 0) return null; try { return JSON.parse(s.slice(i)); } catch { return null; } };
+
+async function askAI(m, sys, prompt, o = {}) {
+  const imgs = o.images || [];
+  const spec = cliSpec(m.kind);
+  let r, text = '', tokens = 0, error = '';
+  if (m.kind === 'claude') {
+    const args = ['-p', '--output-format', 'json', '--no-session-persistence', '--system-prompt', sys, '--tools', imgs.length ? 'Read' : ''];
+    const body = prompt + (imgs.length ? '\n\n[첨부 이미지] ' + imgs.map(f => './' + f).join(', ') + ' (Read 도구로 열어서 봐)' : '');
+    r = await run(spec.bin, args, { cwd: o.cwd, input: body, onSpawn: o.onSpawn });
+    const j = firstJSON(r.out);
+    if (j) {
+      text = j.result || '';
+      const u = j.usage || {};
+      tokens = (u.input_tokens || 0) + (u.cache_creation_input_tokens || 0) + (u.cache_read_input_tokens || 0) + (u.output_tokens || 0);
+      if (j.is_error) error = text || '오류가 났어요';
+    } else error = (r.err || r.out || '응답이 없어요').trim();
+  } else if (m.kind === 'codex') {
+    const args = [...spec.pre, 'exec', '--ephemeral', '--skip-git-repo-check', '-s', 'read-only', '-C', o.cwd, '--json', '--color', 'never',
+      ...imgs.flatMap(f => ['-i', path.join(o.cwd, f)]), '-'];
+    r = await run(spec.bin, args, { cwd: o.cwd, input: sys + '\n\n' + prompt, onSpawn: o.onSpawn });
+    for (const line of r.out.split(/\r?\n/)) {
+      let e; try { e = JSON.parse(line); } catch { continue; }
+      if (e.type === 'item.completed' && e.item && e.item.type === 'agent_message') text = e.item.text || text;
+      if (e.type === 'turn.completed' && e.usage) tokens += (e.usage.input_tokens || 0) + (e.usage.output_tokens || 0);
+      if (e.type === 'error' || e.type === 'turn.failed') error = e.message || (e.error && e.error.message) || JSON.stringify(e);
+    }
+    if (!text && !error) error = (r.err || '응답이 없어요').trim().slice(-600);
+  } else if (m.kind === 'gemini') {
+    const ask = (imgs.map(f => '@' + f).join(' ') + ' 표준입력으로 받은 내용을 읽고 [지금 메시지]에 답해.').trim();
+    const args = [...spec.pre, '-p', ask, '-o', 'json', '--approval-mode', 'plan', '--skip-trust'];
+    r = await run(spec.bin, args, { cwd: o.cwd, input: sys + '\n\n' + prompt, onSpawn: o.onSpawn });
+    const j = firstJSON(r.out);
+    if (j) {
+      text = j.response || '';
+      if (j.error) error = j.error.message || JSON.stringify(j.error);
+      const ms = (j.stats && j.stats.models) || {};
+      for (const k in ms) { const t = ms[k].tokens || {}; tokens += t.total || ((t.prompt || 0) + (t.candidates || 0)); }
+    } else error = (r.err || r.out || '응답이 없어요').trim().slice(-600);
+  } else {
+    // 직접 추가한 AI: 명령어에 표준입력으로 프롬프트를 넣고 표준출력을 답으로 쓴다
+    r = await run(m.command || 'echo', [], { cwd: o.cwd, input: sys + '\n\n' + prompt, onSpawn: o.onSpawn, shell: true });
+    text = r.out.trim();
+    if (r.code !== 0 && !text) error = (r.err || '실행 실패').trim().slice(-600);
+  }
+  if (!error && !text && !r.killed) error = '빈 응답이 왔어요';
+  return { text: text.trim(), tokens, error, stopped: !!r.killed };
+}
+
+// ---------- 연결 상태 ----------
+const status = {};
+const loginHint = m => ({ claude: '터미널에서 claude auth login 실행', codex: '터미널에서 codex login 실행', gemini: '터미널에서 gemini 실행 후 Google로 로그인' }[m.kind] || '명령어를 확인해 주세요');
+async function checkStatus() {
+  for (const m of config.members) {
+    const spec = cliSpec(m.kind);
+    if (!spec) { status[m.id] = { state: 'ok' }; continue; }
+    if (!exists(spec.bin) || (spec.pre[0] && !exists(spec.pre[0]))) { status[m.id] = { state: 'missing', note: 'CLI가 설치돼 있지 않아요' }; continue; }
+    try {
+      if (m.kind === 'claude') {
+        const r = await run(spec.bin, ['auth', 'status'], { timeout: 30000 });
+        const j = firstJSON(r.out) || {};
+        status[m.id] = j.loggedIn ? { state: 'ok' } : { state: 'auth', note: loginHint(m) };
+      } else if (m.kind === 'codex') {
+        const r = await run(spec.bin, [...spec.pre, 'login', 'status'], { timeout: 30000 });
+        const s = r.out + r.err;
+        status[m.id] = /logged in/i.test(s) && !/not logged/i.test(s) ? { state: 'ok' } : { state: 'auth', note: loginHint(m) };
+      } else if (m.kind === 'gemini') {
+        status[m.id] = exists(path.join(os.homedir(), '.gemini', 'oauth_creds.json')) ? { state: 'ok' } : { state: 'auth', note: loginHint(m) };
+      }
+    } catch (e) { status[m.id] = { state: 'error', note: String(e) }; }
+  }
+  broadcast({ type: 'status', status });
+}
+
+// ---------- 사용량 ----------
+function addUsage(mid, tokens) {
+  const d = day();
+  usage[d] = usage[d] || {};
+  const u = usage[d][mid] = usage[d][mid] || { tokens: 0, calls: 0 };
+  u.tokens += tokens || 0; u.calls += 1;
+  saveUsage();
+  broadcast({ type: 'usage', usage: usage[d] });
+}
+
+// ---------- 대화 처리 ----------
+const isImg = f => /\.(png|jpe?g|gif|webp)$/i.test(f);
+const isText = f => /\.(txt|md|csv|json|js|ts|py|html|css|xml|yml|yaml)$/i.test(f);
+const hhmm = ts => { const d = new Date(ts); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+const nameOf = x => x.role === 'user' ? '나' : (memberById(x.ai) || { name: x.ai }).name;
+const roomMembers = room => room.members.map(memberById).filter(Boolean);
+
+function pickResponders(room, um, only) {
+  const members = roomMembers(room);
+  if (only && only.length) return members.filter(m => only.includes(m.id));
+  const low = um.text.toLowerCase();
+  const ment = members.filter(m => [m.name, m.id, ...(m.aliases || [])].some(a => low.includes('@' + String(a).toLowerCase())));
+  if (ment.length) return ment;
+  if (um.replyTo) {
+    const t = msgs(room.id).find(x => x.id === um.replyTo);
+    if (t && t.role === 'ai') { const m = members.find(z => z.id === t.ai); if (m) return [m]; }
+  }
+  return members;
+}
+
+function buildPrompt(room, m, um) {
+  const mem = roomMembers(room);
+  const roles = room.roles || {};
+  const sys = [
+    `너는 "${m.name}"이고, 사용자의 개인 AI 작업실 단톡방 "${room.name}"의 멤버야.`,
+    `이 방 멤버: ${mem.map(x => x.name + (roles[x.id] ? `(${roles[x.id]})` : '')).join(', ')}.`,
+    roles[m.id] ? `네 담당: ${roles[m.id]}. 네 담당 위주로 답해.` : '아직 담당이 정해지지 않았어.',
+    '한국어로, 필요한 만큼만 간결하게 답해. 다른 멤버가 한 말을 반복하지 마.',
+    '파일을 만들거나 명령을 실행하지 말고, 결과물(코드나 글)은 답 안에 그대로 적어.',
+    '프로젝트에 남길 결정이나 변경이 있으면 맨 마지막 줄에 "📋 보드: 한 줄 요약"을 적어. 없으면 적지 마.',
+  ].join('\n');
+  let p = '[프로젝트 보드]\n' + boardForPrompt(room.id) + '\n';
+  const list = msgs(room.id).filter(x => x.role !== 'system' && !x.status);
+  if (room.collab) {
+    const t = day();
+    let tx = list.filter(x => day(new Date(x.ts)) === t && x.id !== um.id).map(x => `${hhmm(x.ts)} ${nameOf(x)}: ${x.text}`).join('\n');
+    if (tx.length > 12000) tx = '(앞부분 생략)\n' + tx.slice(-12000);
+    if (tx) p += '\n[오늘 대화]\n' + tx + '\n';
+  }
+  if (um.replyTo) { const r = msgs(room.id).find(x => x.id === um.replyTo); if (r) p += `\n[답장 대상]\n${nameOf(r)}: ${r.text}\n`; }
+  p += `\n[지금 메시지]\n나: ${um.text}`;
+  for (const f of (um.files || []).filter(f => !isImg(f))) {
+    const fp = path.join(filesDir(room.id), f);
+    if (isText(f) && exists(fp) && fs.statSync(fp).size < 30000) p += `\n\n[첨부 파일: ${f}]\n` + fs.readFileSync(fp, 'utf8');
+    else p += `\n(첨부 파일: ${f})`;
+  }
+  return { sys, prompt: p };
+}
+
+function postProcess(room, m, msg) {
+  const keep = [], notes = [];
+  for (const l of msg.text.split('\n')) {
+    const mm = l.match(/^\s*📋\s*보드\s*[:：]\s*(.+)$/);
+    if (mm) notes.push(mm[1].trim()); else keep.push(l);
+  }
+  msg.text = keep.join('\n').trim();
+  if (notes.length) {
+    msg.board = notes;
+    editSection(room.id, '최근 변경', ls => [...ls, ...notes.map(n => `- [${m.name}] ${n}`)].slice(-30));
+  }
+  const rm = msg.text.match(/^\s*역할\s*[:：]\s*(.+)$/m);
+  if (rm) {
+    const roles = {};
+    for (const part of rm[1].split(/[,，]/)) {
+      const [k, v] = part.split('=').map(s => s && s.trim());
+      if (!k || !v) continue;
+      const mem = roomMembers(room).find(x => [x.name, x.id, ...(x.aliases || [])].some(a => String(a).toLowerCase() === k.toLowerCase()));
+      if (mem) roles[mem.id] = v;
+    }
+    if (Object.keys(roles).length) msg.roles = roles;
+  }
+}
+
+const summaryFailed = new Set();
+async function maybeSummarize(room, st) {
+  const list = msgs(room.id);
+  const t = day();
+  room.summarized = room.summarized || [];
+  const days = [...new Set(list.filter(x => x.role !== 'system').map(x => day(new Date(x.ts))))]
+    .filter(d => d < t && !room.summarized.includes(d) && !summaryFailed.has(room.id + d)).sort();
+  if (!days.length) return;
+  const sm = memberById(config.summarizer) || roomMembers(room)[0];
+  if (!sm) return;
+  for (const d of days) {
+    if (st.stop) return;
+    const tx = list.filter(x => x.role !== 'system' && !x.status && day(new Date(x.ts)) === d)
+      .map(x => `${hhmm(x.ts)} ${nameOf(x)}: ${x.text}`).join('\n').slice(-20000);
+    if (!tx) { room.summarized.push(d); continue; }
+    broadcast({ type: 'typing', roomId: room.id, ai: sm.id, on: true, label: '어제 대화 요약 중' });
+    const r = await askAI(sm, '너는 대화 요약 담당이야. 한국어로만 답해.',
+      `아래는 ${d} 하루 동안의 단톡방 대화야. 다음 날 이어서 작업할 수 있게 핵심만 5줄 이내 글머리표(-)로 요약해. 정해진 것, 남은 할 일, 담당 변경 위주로.\n\n${tx}`,
+      { cwd: filesDir(room.id), onSpawn: p => st.proc = p });
+    broadcast({ type: 'typing', roomId: room.id, ai: sm.id, on: false });
+    if (r.text && !r.error) {
+      addUsage(sm.id, r.tokens);
+      editSection(room.id, '지난 요약', ls => [...ls, '### ' + d, ...r.text.split('\n').filter(Boolean)]);
+      room.summarized.push(d);
+      const sysm = { id: uid(), ts: Date.now(), role: 'system', text: `${+d.slice(5, 7)}월 ${+d.slice(8)}일 대화 요약 불러옴` };
+      list.push(sysm); saveMsgs(room.id); broadcast({ type: 'message', roomId: room.id, msg: sysm });
+    } else summaryFailed.add(room.id + d);
+  }
+  saveRooms();
+}
+
+const busy = new Map();
+async function handleSend(room, body) {
+  const list = msgs(room.id);
+  const st = { stop: false, proc: null };
+  busy.set(room.id, st);
+  broadcast({ type: 'busy', roomId: room.id, on: true });
+  try {
+    const um = { id: uid(), ts: Date.now(), role: 'user', text: String(body.text || ''), replyTo: body.replyTo || null, files: body.files || [] };
+    list.push(um); saveMsgs(room.id); broadcast({ type: 'message', roomId: room.id, msg: um });
+    await maybeSummarize(room, st);
+    const imgs = (um.files || []).filter(isImg);
+    for (const m of pickResponders(room, um, body.only)) {
+      if (st.stop) break;
+      broadcast({ type: 'typing', roomId: room.id, ai: m.id, on: true });
+      const { sys, prompt } = buildPrompt(room, m, um);
+      const res = await askAI(m, sys, prompt, { cwd: filesDir(room.id), images: imgs, onSpawn: p => st.proc = p });
+      broadcast({ type: 'typing', roomId: room.id, ai: m.id, on: false });
+      const msg = { id: uid(), ts: Date.now(), role: 'ai', ai: m.id, text: res.text };
+      if (res.stopped || st.stop) { msg.status = 'stopped'; msg.text = res.text || '(멈춤)'; }
+      else if (res.error) {
+        msg.status = 'error'; msg.text = res.error.slice(0, 800);
+        if (/log ?in|auth|unauthori|credential|401|sign ?in|not logged/i.test(res.error)) status[m.id] = { state: 'auth', note: loginHint(m) };
+        else status[m.id] = { state: 'error', note: res.error.slice(0, 200) };
+        broadcast({ type: 'status', status });
+      } else {
+        addUsage(m.id, res.tokens);
+        msg.tokens = res.tokens;
+        if (!status[m.id] || status[m.id].state !== 'ok') { status[m.id] = { state: 'ok' }; broadcast({ type: 'status', status }); }
+        postProcess(room, m, msg);
+      }
+      list.push(msg); saveMsgs(room.id); broadcast({ type: 'message', roomId: room.id, msg });
+    }
+  } catch (e) {
+    const em = { id: uid(), ts: Date.now(), role: 'system', text: '오류: ' + String(e && e.message || e) };
+    list.push(em); saveMsgs(room.id); broadcast({ type: 'message', roomId: room.id, msg: em });
+  } finally {
+    busy.delete(room.id);
+    broadcast({ type: 'busy', roomId: room.id, on: false });
+  }
+}
+
+// ---------- 기록 정리 ----------
+function dirSize(d) {
+  let s = 0;
+  if (!exists(d)) return 0;
+  for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+    const p = path.join(d, e.name);
+    s += e.isDirectory() ? dirSize(p) : fs.statSync(p).size;
+  }
+  return s;
+}
+const ARCHIVE_DAYS = 60;
+function cleanupScan() {
+  const items = [];
+  for (const r of rooms) {
+    if (r.deleted) { if (exists(roomDir(r.id))) items.push({ kind: 'deletedRoom', room: r.id, label: `지운 톡방 "${r.name}"`, bytes: dirSize(roomDir(r.id)) }); continue; }
+    const list = msgs(r.id);
+    const bad = list.filter(x => x.status === 'error' || x.status === 'stopped');
+    if (bad.length) items.push({ kind: 'badMsgs', room: r.id, label: `"${r.name}" 멈추거나 실패한 답 ${bad.length}개`, bytes: Buffer.byteLength(JSON.stringify(bad)) });
+    const used = new Set([...list.flatMap(x => x.files || []), ...(r.archivedFiles || [])]);
+    const fd = filesDir(r.id);
+    for (const f of fs.readdirSync(fd)) if (!used.has(f)) items.push({ kind: 'orphan', room: r.id, file: f, label: `"${r.name}" 안 쓰는 파일 ${f}`, bytes: fs.statSync(path.join(fd, f)).size });
+    const cut = Date.now() - ARCHIVE_DAYS * 864e5;
+    const old = list.filter(x => x.ts < cut);
+    if (old.length) items.push({ kind: 'archive', room: r.id, label: `"${r.name}" ${ARCHIVE_DAYS}일 지난 대화 ${old.length}개 압축 보관`, bytes: Math.round(Buffer.byteLength(JSON.stringify(old)) * 0.8) });
+  }
+  return items;
+}
+function cleanupApply() {
+  const items = cleanupScan();
+  for (const it of items) {
+    const r = rooms.find(x => x.id === it.room);
+    if (it.kind === 'deletedRoom') fs.rmSync(roomDir(it.room), { recursive: true, force: true });
+    else if (it.kind === 'badMsgs') { msgCache.set(it.room, msgs(it.room).filter(x => !(x.status === 'error' || x.status === 'stopped'))); saveMsgs(it.room); }
+    else if (it.kind === 'orphan') fs.rmSync(path.join(filesDir(it.room), it.file), { force: true });
+    else if (it.kind === 'archive') {
+      const cut = Date.now() - ARCHIVE_DAYS * 864e5;
+      const list = msgs(it.room);
+      const old = list.filter(x => x.ts < cut);
+      const byMonth = {};
+      for (const x of old) (byMonth[day(new Date(x.ts)).slice(0, 7)] ||= []).push(x);
+      const ad = path.join(DATA, 'archive', it.room); mk(ad);
+      for (const mo in byMonth) {
+        const f = path.join(ad, mo + '.json.gz');
+        let prev = [];
+        if (exists(f)) try { prev = JSON.parse(zlib.gunzipSync(fs.readFileSync(f)).toString('utf8')); } catch { }
+        fs.writeFileSync(f, zlib.gzipSync(JSON.stringify([...prev, ...byMonth[mo]])));
+      }
+      r.archivedFiles = [...new Set([...(r.archivedFiles || []), ...old.flatMap(x => x.files || [])])];
+      msgCache.set(it.room, list.filter(x => x.ts >= cut)); saveMsgs(it.room);
+    }
+  }
+  saveRooms();
+  return items;
+}
+
+// ---------- HTTP ----------
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.txt': 'text/plain; charset=utf-8', '.md': 'text/plain; charset=utf-8', '.pdf': 'application/pdf' };
+const send = (res, code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(obj)); };
+function readBody(req, limit = 40 * 1024 * 1024) {
+  return new Promise((ok, no) => {
+    const chunks = []; let n = 0;
+    req.on('data', c => { n += c.length; if (n > limit) { no(new Error('너무 커요')); req.destroy(); } else chunks.push(c); });
+    req.on('end', () => ok(Buffer.concat(chunks)));
+    req.on('error', no);
+  });
+}
+const readJSONBody = async req => { const b = await readBody(req, 5 * 1024 * 1024); return b.length ? JSON.parse(b.toString('utf8')) : {}; };
+function serveFile(res, file, cache) {
+  if (!exists(file) || fs.statSync(file).isDirectory()) { res.writeHead(404); return res.end('not found'); }
+  res.writeHead(200, { 'Content-Type': MIME[path.extname(file).toLowerCase()] || 'application/octet-stream', 'Cache-Control': cache ? 'max-age=86400' : 'no-cache' });
+  fs.createReadStream(file).pipe(res);
+}
+const safeName = s => String(s).replace(/[\\/:*?"<>|\x00-\x1f]/g, '_').slice(-80);
+const inside = (base, p) => { const r = path.resolve(p); return r === path.resolve(base) || r.startsWith(path.resolve(base) + path.sep); };
+
+async function api(req, res, u) {
+  const seg = u.pathname.split('/').filter(Boolean).slice(1); // after "api"
+  const M = req.method;
+  if (seg[0] === 'events') {
+    res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
+    res.write(': hi\n\n'); clients.add(res);
+    const ping = setInterval(() => res.write(': ping\n\n'), 25000);
+    req.on('close', () => { clearInterval(ping); clients.delete(res); });
+    return;
+  }
+  if (seg[0] === 'state' && M === 'GET')
+    return send(res, 200, { config, rooms: rooms.filter(r => !r.deleted), status, usage: usage[day()] || {}, busy: [...busy.keys()] });
+  if (seg[0] === 'config' && M === 'POST') {
+    const b = await readJSONBody(req);
+    if (typeof b.workroomName === 'string' && b.workroomName.trim()) config.workroomName = b.workroomName.trim().slice(0, 40);
+    if (b.goals) for (const k in b.goals) { const g = b.goals[k]; if (g && +g.limit > 0) config.goals[k] = { unit: g.unit === 'calls' ? 'calls' : 'tokens', limit: +g.limit }; }
+    saveConfig(); broadcast({ type: 'config' }); return send(res, 200, config);
+  }
+  if (seg[0] === 'status' && M === 'POST') { await checkStatus(); return send(res, 200, status); }
+  if (seg[0] === 'members') {
+    if (!seg[1] && M === 'POST') {
+      const b = await readJSONBody(req);
+      if (!b.name) return send(res, 400, { error: '이름을 적어 주세요' });
+      const kind = ['claude', 'codex', 'gemini', 'custom'].includes(b.kind) ? b.kind : 'custom';
+      const m = { id: safeName(b.name).toLowerCase().replace(/\s+/g, '-') + '-' + crypto.randomBytes(2).toString('hex'), name: String(b.name).slice(0, 20), kind, color: b.color || '#888780', command: kind === 'custom' ? String(b.command || '') : undefined, aliases: [] };
+      config.members.push(m);
+      config.goals[m.id] = { unit: 'calls', limit: 100 };
+      saveConfig(); checkStatus(); broadcast({ type: 'config' }); return send(res, 200, m);
+    }
+    const m = memberById(seg[1]);
+    if (!m) return send(res, 404, { error: '없는 AI예요' });
+    if (seg[2] === 'avatar' && M === 'POST') {
+      const ext = (u.searchParams.get('ext') || 'png').replace(/[^a-z]/gi, '').slice(0, 5) || 'png';
+      const buf = await readBody(req, 5 * 1024 * 1024);
+      for (const f of fs.readdirSync(path.join(DATA, 'avatars'))) if (f.startsWith(m.id + '.')) fs.rmSync(path.join(DATA, 'avatars', f));
+      fs.writeFileSync(path.join(DATA, 'avatars', m.id + '.' + ext), buf);
+      m.avatar = `/avatars/${m.id}.${ext}?v=${Date.now()}`;
+      saveConfig(); broadcast({ type: 'config' }); return send(res, 200, m);
+    }
+    if (M === 'PATCH') {
+      const b = await readJSONBody(req);
+      if (b.name) m.name = String(b.name).slice(0, 20);
+      if (b.color) m.color = b.color;
+      if (b.resetAvatar) delete m.avatar;
+      saveConfig(); broadcast({ type: 'config' }); return send(res, 200, m);
+    }
+    if (M === 'DELETE') {
+      config.members = config.members.filter(x => x.id !== m.id);
+      for (const r of rooms) r.members = r.members.filter(x => x !== m.id);
+      saveConfig(); saveRooms(); broadcast({ type: 'config' }); return send(res, 200, { ok: true });
+    }
+  }
+  if (seg[0] === 'cleanup') {
+    if (M === 'GET') return send(res, 200, { items: cleanupScan() });
+    if (M === 'POST') { if (busy.size) return send(res, 409, { error: 'AI가 답하는 중에는 정리할 수 없어요' }); const done = cleanupApply(); broadcast({ type: 'config' }); return send(res, 200, { items: done }); }
+  }
+  if (seg[0] === 'save' && M === 'POST') {
+    const b = await readJSONBody(req);
+    if (!b.path || !path.isAbsolute(b.path)) return send(res, 400, { error: '전체 경로를 적어 주세요 (예: C:\\Users\\LGPC\\Documents\\메모.md)' });
+    mk(path.dirname(b.path)); fs.writeFileSync(b.path, String(b.content || ''), 'utf8');
+    return send(res, 200, { ok: true, path: b.path });
+  }
+  if (seg[0] === 'rooms') {
+    if (!seg[1] && M === 'POST') {
+      const b = await readJSONBody(req);
+      const room = { id: uid(), name: String(b.name || '새 톡방').slice(0, 40), members: (b.members || []).filter(memberById), collab: true, roles: {}, createdAt: Date.now(), summarized: [] };
+      rooms.push(room); saveRooms(); mk(roomDir(room.id)); setBoard(room.id, BOARD_TPL); saveMsgs(room.id);
+      broadcast({ type: 'rooms' }); return send(res, 200, room);
+    }
+    const room = roomById(seg[1]);
+    if (!room) return send(res, 404, { error: '없는 톡방이에요' });
+    const sub = seg[2];
+    if (!sub && M === 'PATCH') {
+      const b = await readJSONBody(req);
+      if (typeof b.name === 'string' && b.name.trim()) room.name = b.name.trim().slice(0, 40);
+      if (typeof b.collab === 'boolean') room.collab = b.collab;
+      if (Array.isArray(b.members)) room.members = b.members.filter(memberById);
+      saveRooms(); broadcast({ type: 'rooms' }); return send(res, 200, room);
+    }
+    if (!sub && M === 'DELETE') { room.deleted = true; saveRooms(); broadcast({ type: 'rooms' }); return send(res, 200, { ok: true }); }
+    if (sub === 'messages' && M === 'GET') return send(res, 200, msgs(room.id));
+    if (sub === 'send' && M === 'POST') {
+      if (busy.has(room.id)) return send(res, 409, { error: '아직 답하는 중이에요' });
+      const b = await readJSONBody(req);
+      if (!String(b.text || '').trim() && !(b.files || []).length) return send(res, 400, { error: '메시지를 입력해 주세요' });
+      handleSend(room, b);
+      return send(res, 202, { ok: true });
+    }
+    if (sub === 'propose-roles' && M === 'POST') {
+      if (busy.has(room.id)) return send(res, 409, { error: '아직 답하는 중이에요' });
+      const lead = roomMembers(room).find(m => m.kind === 'claude') || roomMembers(room)[0];
+      if (!lead) return send(res, 400, { error: '방에 AI가 없어요' });
+      handleSend(room, { text: `@${lead.name} 이 방 멤버들 담당을 정해줘. 프로젝트 보드의 목표를 보고, 각자 잘하는 걸 고려해서 제안해. 맨 마지막 줄에 "역할: 이름=담당, 이름=담당" 형식으로 적어.`, only: [lead.id] });
+      return send(res, 202, { ok: true });
+    }
+    if (sub === 'roles' && M === 'POST') {
+      const b = await readJSONBody(req);
+      room.roles = {}; for (const k in (b.roles || {})) if (room.members.includes(k)) room.roles[k] = String(b.roles[k]).slice(0, 40);
+      saveRooms();
+      editSection(room.id, '담당', () => roomMembers(room).filter(m => room.roles[m.id]).map(m => `- ${m.name}: ${room.roles[m.id]}`));
+      broadcast({ type: 'rooms' }); return send(res, 200, room);
+    }
+    if (sub === 'stop' && M === 'POST') { const st = busy.get(room.id); if (st) { st.stop = true; killTree(st.proc); } return send(res, 200, { ok: true }); }
+    if (sub === 'board') {
+      if (M === 'GET') return send(res, 200, { text: board(room.id) });
+      if (M === 'PUT') { const b = await readJSONBody(req); setBoard(room.id, String(b.text || '')); broadcast({ type: 'board', roomId: room.id, from: b.from }); return send(res, 200, { ok: true }); }
+    }
+    if (sub === 'upload' && M === 'POST') {
+      const buf = await readBody(req);
+      const orig = safeName(u.searchParams.get('name') || 'file');
+      const name = crypto.createHash('sha1').update(buf).digest('hex').slice(0, 8) + '-' + orig;
+      const fp = path.join(filesDir(room.id), name);
+      if (!exists(fp)) fs.writeFileSync(fp, buf);
+      return send(res, 200, { name, size: buf.length });
+    }
+    if (sub === 'estimate' && M === 'GET') {
+      const t = day();
+      const chars = msgs(room.id).filter(x => x.role !== 'system' && day(new Date(x.ts)) === t).reduce((s, x) => s + x.text.length, 0);
+      return send(res, 200, { perMessage: Math.round(chars * 1.0 * Math.max(1, room.members.length)), members: room.members.length });
+    }
+    if (sub === 'archive' && M === 'GET') {
+      const ad = path.join(DATA, 'archive', room.id);
+      if (!seg[3]) return send(res, 200, exists(ad) ? fs.readdirSync(ad).map(f => f.replace('.json.gz', '')).sort().reverse() : []);
+      const f = path.join(ad, safeName(seg[3]) + '.json.gz');
+      if (!exists(f)) return send(res, 404, { error: '없어요' });
+      return send(res, 200, JSON.parse(zlib.gunzipSync(fs.readFileSync(f)).toString('utf8')));
+    }
+  }
+  send(res, 404, { error: 'not found' });
+}
+
+const server = http.createServer(async (req, res) => {
+  try {
+    const u = new URL(req.url, 'http://localhost');
+    const p = decodeURIComponent(u.pathname);
+    if (p.startsWith('/api/')) return await api(req, res, u);
+    if (p.startsWith('/files/')) {
+      const [, , rid, ...rest] = p.split('/');
+      const fp = path.join(roomDir(safeName(rid)), 'files', ...rest);
+      if (!inside(path.join(DATA, 'rooms'), fp)) { res.writeHead(403); return res.end(); }
+      return serveFile(res, fp, true);
+    }
+    if (p.startsWith('/avatars/')) {
+      const fp = path.join(DATA, 'avatars', safeName(p.slice(9)));
+      return serveFile(res, fp, true);
+    }
+    const fp = path.join(PUB, p === '/' ? 'index.html' : p);
+    if (!inside(PUB, fp)) { res.writeHead(403); return res.end(); }
+    serveFile(res, fp, false);
+  } catch (e) {
+    if (!res.headersSent) send(res, 500, { error: String(e && e.message || e) });
+  }
+});
+server.on('error', e => {
+  if (e.code === 'EADDRINUSE') { console.log(`이미 http://localhost:${PORT} 에서 작업실이 켜져 있어요.`); process.exit(0); }
+  throw e;
+});
+server.listen(PORT, HOST, () => {
+  console.log(`AI 작업실: http://localhost:${PORT}  (데이터: ${DATA})`);
+  checkStatus();
+  setInterval(checkStatus, 10 * 60 * 1000);
+});
