@@ -195,7 +195,13 @@ async function checkStatus() {
       } else if (m.kind === 'gemini') {
         // 로그인 파일이 있어도 Google이 개인 무료 로그인을 막은 상태면 실패로 남겨둔다
         if (status[m.id] && /API 키/.test(status[m.id].note || '')) continue;
-        status[m.id] = exists(path.join(os.homedir(), '.gemini', 'oauth_creds.json')) ? { state: 'ok' } : { state: 'auth', note: loginHint(m) };
+        if (!exists(path.join(os.homedir(), '.gemini', 'oauth_creds.json'))) { status[m.id] = { state: 'auth', note: loginHint(m) }; continue; }
+        if (status[m.id] && status[m.id].state === 'ok') continue; // 한 번 확인됐으면 다시 부르지 않음
+        const r = await run(spec.bin, [...spec.pre, '-p', 'hi', '-o', 'json', '--approval-mode', 'plan', '--skip-trust'], { cwd: path.join(DATA, '_work'), timeout: 60000 });
+        const s = r.out + r.err;
+        if (/no longer supported/i.test(s)) status[m.id] = { state: 'error', note: 'Google이 개인 무료 로그인을 막았어요. API 키가 필요해요' };
+        else if (firstJSON(r.out) && firstJSON(r.out).response) status[m.id] = { state: 'ok' };
+        else status[m.id] = { state: 'error', note: s.trim().slice(-200) };
       }
     } catch (e) { status[m.id] = { state: 'error', note: String(e) }; }
   }

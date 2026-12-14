@@ -203,9 +203,10 @@ function renderMsgs(keepScroll) {
   }
   box.innerHTML = html;
   shapeAll(box);
-  box.querySelectorAll('.att img').forEach(img => img.addEventListener('load', () => shape(img.closest('.bub')), { once: true }));
+  const stick = !keepScroll || atBottom;
+  box.querySelectorAll('.att img').forEach(img => img.addEventListener('load', () => { shape(img.closest('.bub')); if (stick) box.scrollTop = box.scrollHeight; }, { once: true }));
   if (S.search.on && S.search.q) doSearch(false);
-  if (!keepScroll || atBottom) box.scrollTop = box.scrollHeight;
+  if (stick) box.scrollTop = box.scrollHeight;
 }
 
 async function loadRoom(id) {
