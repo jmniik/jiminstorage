@@ -68,9 +68,9 @@
     .ticket-body { padding: 13px 15px 15px; }
     .preview { list-style: none; padding: 0; margin: 0 0 13px; }
     .preview li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: baseline; padding-block: 8px; border-bottom: 2px dotted #c4b7cc; }
-    .pick-tag { min-width: 25px; text-align: center; color: #fff; background: #214995; padding: 3px 5px; }
-    .preview li:nth-child(2) .pick-tag { background: #982e44; }
-    .preview li:nth-child(3) .pick-tag { background: #1f6044; }
+    .pick-tag { min-width: 25px; text-align: center; color: #fff; background: #982e44; padding: 3px 5px; }
+    .preview li:nth-child(2) .pick-tag { background: #1f6044; }
+    .preview li:nth-child(3) .pick-tag { background: #214995; }
     .picked { margin: 0; font-weight: 800; }
     .picked.empty { color: var(--muted); font-weight: 400; }
     .maps { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 7px; }
@@ -172,7 +172,6 @@
 
     const choices = document.querySelector('#choices');
     const escapeHtml = text => String(text).replace(/[&<>"']/g, ch => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'})[ch]);
-    let loaded = false;
 
     async function loadPlaces() {
       const res = await fetch(SUPABASE_URL + '/rest/v1/items?select=name,stage,area,map_query&order=name', {
@@ -270,9 +269,17 @@
     document.querySelector('#clear-selection').addEventListener('click', () => {
       form.reset();
       update();
-      form.querySelector('input[type="radio"]').focus();
+      form.querySelector('input[type="radio"]')?.focus();
     });
     update();
+    loadPlaces().then(() => {
+      renderChoices();
+      update();
+    }).catch(error => {
+      console.error(error);
+      choices.innerHTML = '<p class="notice">장소를 불러오지 못했어요. 잠시 뒤 새로고침해 주세요.</p>';
+      notice.textContent = '장소 목록을 불러오지 못해 코스를 만들 수 없어요.';
+    });
   </script>
 </body>
 </html>
