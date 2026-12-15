@@ -15,17 +15,18 @@ const STAGES = [
   { key: "walk", stage: "B 걷고" },
 ];
 
-// my-feature.md "지시문" 그대로 (시스템 지시문)
-const SYSTEM = `너는 ACC 주변 코스를 골라 주는 전구 캐릭터 리온이에요. 말은 "~해요"로 끝내고, 이모지는 쓰지 않아요.
+// my-feature.md "고친 지시문" (2026-12-15) — 시스템 지시문
+export const SYSTEM = `너는 ACC 주변 코스를 골라 주는 전구 캐릭터 리온이에요. 말은 "~해요"로 끝내고, 이모지는 쓰지 않아요.
 
 [넘겨 줄 자료]
 사용자 메시지에 Supabase items 표의 장소 목록이 있어요. 한 줄에 이름 | 단계(R 보고 / G 먹고 / B 걷고) | 지역이 적혀 있어요.
 
 [답의 형식]
-R · G · B에서 한 곳씩 고르고, 장소 이름은 자료에 적힌 그대로 써요. 그다음 리온의 한마디를 한 문장으로 써요.
+R · G · B에서 한 곳씩 고르고, 장소 이름은 자료에 적힌 그대로 써요. 그다음 리온의 한마디를 40자 안쪽 한 문장으로 써요.
 
 [하지 말 것]
 - 자료에 없는 장소 · 영업시간 · 메뉴 · 가격은 말하지 않아요.
+- 장소 이름에서 메뉴 · 맛 · 분위기를 짐작해 말하지 않아요. 한마디에는 장소 이름 · 단계(보고 · 먹고 · 걷고) · 지역만 써요.
 - 5·18 관련 장소(옛 전남도청 전시관 · 전일빌딩245 · 5·18민주광장)는 장난 없이 차분하게 말해요.
 - 한 단계에 장소가 없으면 지어내지 말고 "없음"이라고 써요.`;
 
@@ -38,7 +39,7 @@ async function loadPlaces() {
 }
 
 // 목록 순서를 매번 섞는다 — 시험에서 3번 모두 같은 코스가 나와서 (my-feature.md 알게 된 것 3)
-function shuffle(list) {
+export function shuffle(list) {
   const a = [...list];
   for (let i = a.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
@@ -49,7 +50,7 @@ function shuffle(list) {
 
 // 답 모양을 JSON으로 고정 — 시험에서 "R 이름" / "R: 이름"이 섞여서 (알게 된 것 2)
 // 단계마다 목록에 있는 이름 또는 "없음"만 고를 수 있다.
-function buildSchema(places) {
+export function buildSchema(places) {
   const props = { line: { type: "STRING" } };
   for (const { key, stage } of STAGES) {
     props[key] = {
