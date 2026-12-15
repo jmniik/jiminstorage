@@ -1,7 +1,7 @@
 // 로컬 실행용 작은 서버 (설치할 패키지 없음, Node 18+)
 // - .env.local 을 읽어 process.env 에 넣고
-// - "/"  → index.html,  "/api/chat" → api/chat.js 를 실행합니다.
-// Vercel에 올리면 이 파일은 쓰이지 않고 api/chat.js 가 그대로 서버 함수가 됩니다.
+// - "/"  → index.html,  "/api/chat" → api/chat.js,  "/api/ask" → api/ask.js 를 실행합니다.
+// Vercel에 올리면 이 파일은 쓰이지 않고 api/*.js 가 그대로 서버 함수가 됩니다.
 
 import http from "node:http";
 import { readFile } from "node:fs/promises";
@@ -23,7 +23,11 @@ if (existsSync(envPath)) {
   }
 }
 
-const { default: ask } = await import("./api/chat.js");
+// /api/chat → 리온 챗봇,  /api/ask → 리온이 골라줘 (A1)
+const routes = {
+  "/api/chat": (await import("./api/chat.js")).default,
+  "/api/ask": (await import("./api/ask.js")).default,
+};
 const PORT = Number(process.env.PORT) || 3001;
 
 http.createServer(async (req, res) => {
@@ -37,14 +41,15 @@ http.createServer(async (req, res) => {
     return res;
   };
 
-  if (url.pathname === "/api/chat") {
+  const route = routes[url.pathname];
+  if (route) {
     let raw = "";
     for await (const chunk of req) {
       raw += chunk;
       if (raw.length > 100_000) return res.status(413).json({ error: "요청이 너무 큽니다." });
     }
     try { req.body = raw ? JSON.parse(raw) : {}; } catch { req.body = {}; }
-    return ask(req, res);
+    return route(req, res);
   }
 
   if (url.pathname === "/" || url.pathname === "/index.html") {

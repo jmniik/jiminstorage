@@ -80,6 +80,14 @@
                                                    "ai-workroom/server.js"
                                                ],
                                "port":  4517
+                           },
+                           {
+                               "name":  "jimin-mvp",
+                               "runtimeExecutable":  "node",
+                               "runtimeArgs":  [
+                                                   "김지민/mvp/server.js"
+                                               ],
+                               "port":  3001
                            }
                        ]
 }
