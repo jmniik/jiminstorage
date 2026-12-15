@@ -1,6 +1,8 @@
-# 배포에 넣는 것: index.html · img 폴더 · 이 목록 파일만
-# 나머지(my-mvp.md · v0 · v1 등)는 모두 뺀다
+# 배포에 넣는 것: index.html · img 폴더 · api 폴더(리온 챗봇 서버 함수) · package.json · 이 목록 파일만
+# 나머지(my-mvp.md · v0 · v1 · server.js 등)는 모두 뺀다
 /*
 !/index.html
 !/img
+!/api
+!/package.json
 !/.vercelignore

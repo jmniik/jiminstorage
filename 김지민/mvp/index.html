@@ -82,6 +82,28 @@
     .build:disabled { cursor: default; background: #e7dfee; color: #645b73; box-shadow: none; }
     button:not(:disabled):hover { box-shadow: inset 0 -3px #9b83bc; }
     .notice { margin: 12px 0 0; font-size: .8rem; color: var(--muted); line-height: 1.5; }
+    /* 리온 챗봇 */
+    .chat { margin-top: 32px; border: 3px solid var(--line); background: var(--paper); box-shadow: 5px 5px var(--line); }
+    .chat-head { display: flex; align-items: center; gap: 12px; padding: 10px 15px; background: var(--violet); color: var(--paper); border-bottom: 3px solid var(--line); }
+    .chat-head img { width: 44px; height: 44px; image-rendering: pixelated; flex: none; }
+    .chat-head p { margin: 2px 0 0; font-size: .8rem; color: #d9cff5; }
+    .chat-head h2 { color: var(--gold); }
+    .chat-log { list-style: none; margin: 0; padding: 14px 15px; display: flex; flex-direction: column; gap: 10px; max-height: 420px; overflow-y: auto; }
+    .msg { max-width: 82%; padding: 9px 12px; border: 2px solid var(--line); line-height: 1.55; white-space: pre-wrap; font-size: .92rem; }
+    .msg.model { align-self: flex-start; background: #fff3c7; }
+    .msg.user { align-self: flex-end; background: #e0d6fb; }
+    .msg.error { align-self: flex-start; background: #ffe2e4; color: #982e44; }
+    .msg.typing { color: var(--muted); }
+    .msg .who { display: block; font: 900 .75rem var(--pixel); color: #4c317e; margin-bottom: 2px; }
+    .rec { margin-top: 8px; padding: 8px 10px; background: #fffdf6; border: 2px dashed var(--line); white-space: normal; }
+    .rec ol { margin: 0 0 8px; padding-left: 1.2em; }
+    .rec button { min-height: 38px; background: var(--gold); }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 15px 10px; }
+    .chips button { min-height: 36px; padding: 4px 10px; font-size: .82rem; background: #fff; }
+    .chat-form { display: flex; gap: 8px; padding: 12px 15px 15px; border-top: 2px dotted #c4b7cc; }
+    .chat-form input { flex: 1; min-width: 0; min-height: 44px; padding: 6px 10px; border: 2px solid var(--line); background: #fff; }
+    .chat-form button { background: var(--violet); color: #fff; }
+    .chat-form button:disabled { background: #e7dfee; color: #645b73; cursor: wait; }
     footer { border-top: 2px solid #c2b5d0; padding-block: 18px 25px; font-size: .8rem; color: var(--muted); line-height: 1.55; }
     footer p { margin: 0; }
     @media (max-width: 795px) {
@@ -144,6 +166,27 @@
         </div>
       </section>
     </form>
+
+    <section class="chat" id="rion-chat" aria-labelledby="chat-heading">
+      <div class="chat-head">
+        <img id="chat-avatar" alt="" width="44" height="44">
+        <div>
+          <h2 id="chat-heading">리온에게 코스 추천받기</h2>
+          <p>누구랑 왔는지, 뭘 하고 싶은지 말해 주면 R·G·B 한 곳씩 골라 줄게.</p>
+        </div>
+      </div>
+      <ol class="chat-log" id="chat-log" aria-live="polite"></ol>
+      <div class="chips" id="chips">
+        <button type="button">가족이랑 왔어</button>
+        <button type="button">친구랑 사진 찍고 싶어</button>
+        <button type="button">조용히 쉬고 싶어</button>
+        <button type="button">그냥 추천해줘</button>
+      </div>
+      <form class="chat-form" id="chat-form">
+        <input id="chat-input" maxlength="500" autocomplete="off" placeholder="리온에게 말 걸기…" aria-label="리온에게 보낼 말">
+        <button id="chat-send" type="submit">보내기</button>
+      </form>
+    </section>
     <noscript>코스를 만들려면 브라우저에서 JavaScript를 켜 주세요.</noscript>
   </main>
 
@@ -293,6 +336,98 @@
       update();
       form.querySelector('input[type="radio"]')?.focus();
     });
+    // ── 리온 챗봇: /api/chat 서버 함수만 부른다 (Gemini 키는 서버에만 있음)
+    const chatLog = document.querySelector('#chat-log');
+    const chatForm = document.querySelector('#chat-form');
+    const chatInput = document.querySelector('#chat-input');
+    const chatSend = document.querySelector('#chat-send');
+    const chips = document.querySelector('#chips');
+    document.querySelector('#chat-avatar').src = rionIdle;
+    const chatHistory = [];
+
+    function addMessage(role, text, course) {
+      const li = document.createElement('li');
+      li.className = 'msg ' + role;
+      if (role !== 'user') {
+        const who = document.createElement('span');
+        who.className = 'who';
+        who.textContent = '리온';
+        li.append(who);
+      }
+      li.append(document.createTextNode(text));
+      if (course) {
+        const box = document.createElement('div');
+        box.className = 'rec';
+        const ol = document.createElement('ol');
+        [['R 보고', course.see], ['G 먹고', course.eat], ['B 걷고', course.walk]].forEach(([label, name]) => {
+          const item = document.createElement('li');
+          item.textContent = label + ' · ' + name;
+          ol.append(item);
+        });
+        const pick = document.createElement('button');
+        pick.type = 'button';
+        pick.textContent = '이 코스로 고르기 ↑';
+        pick.addEventListener('click', () => applyCourse(course));
+        box.append(ol, pick);
+        li.append(box);
+      }
+      chatLog.append(li);
+      chatLog.scrollTop = chatLog.scrollHeight;
+      return li;
+    }
+
+    // 추천 코스를 위쪽 코스 만들기 칸에 체크해 준다 (완성 버튼은 사용자가 직접 누름)
+    function applyCourse(course) {
+      const names = [course.see, course.eat, course.walk];
+      stages.forEach(({key, places}, i) => {
+        const index = places.findIndex(p => p.name === names[i]);
+        const input = form.querySelector(`input[name="${key}"][value="${index}"]`);
+        if (input) input.checked = true;
+      });
+      update();
+      document.querySelector('#course-builder').scrollIntoView({behavior: 'smooth'});
+      build.focus({preventScroll: true});
+    }
+
+    async function sendChat(text) {
+      text = text.trim();
+      if (!text || chatSend.disabled) return;
+      chips.hidden = true;
+      addMessage('user', text);
+      chatHistory.push({role: 'user', text});
+      chatInput.value = '';
+      chatSend.disabled = true;
+      const typing = addMessage('model typing', '생각하는 중…');
+      try {
+        const res = await fetch('/api/chat', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({messages: chatHistory.slice(-12)})
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || '응답 실패 ' + res.status);
+        typing.remove();
+        addMessage('model', data.reply, data.course);
+        chatHistory.push({role: 'model', text: data.reply});
+      } catch (error) {
+        typing.remove();
+        chatHistory.pop();
+        addMessage('error', '앗, 지금은 대답을 못 하겠어. 잠시 뒤에 다시 말 걸어 줘. (' + error.message + ')');
+      } finally {
+        chatSend.disabled = false;
+        chatInput.focus();
+      }
+    }
+
+    chatForm.addEventListener('submit', event => {
+      event.preventDefault();
+      sendChat(chatInput.value);
+    });
+    chips.addEventListener('click', event => {
+      if (event.target.matches('button')) sendChat(event.target.textContent);
+    });
+    addMessage('model', '안녕! 나는 리온이야. 누구랑 왔고, 오늘 뭐 하고 싶어? 말해 주면 ACC 주변 코스를 골라 줄게.');
+
     update();
     loadPlaces().then(() => {
       renderChoices();
