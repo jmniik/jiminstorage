@@ -90,51 +90,76 @@ export default async function handler(req, res) {
       return !exists || p.name === keep;
     });
 
-    const userText = "장소 목록\n" + shuffle(places).map((p) => `- ${p.name} | ${p.stage} | ${p.area}`).join("\n");
-
-    const callGemini = () => fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(MODEL)}:generateContent`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: SYSTEM }] },
-          contents: [{ role: "user", parts: [{ text: userText }] }],
-          generationConfig: {
-            responseMimeType: "application/json",
-            responseSchema: buildSchema(places),
-            maxOutputTokens: 300,
-          },
-        }),
-      }
-    );
-    // Gemini가 잠깐 바쁠 때(503·429)는 1초 쉬고 한 번만 다시 시도
-    let r = await callGemini();
-    if (r.status === 503 || r.status === 429) {
-      await new Promise((ok) => setTimeout(ok, 1000));
-      r = await callGemini();
-    }
-    const data = await r.json().catch(() => ({}));
-    if (!r.ok) {
-      return res.status(502).json({ error: data?.error?.message || `Gemini 요청 실패 (${r.status})` });
-    }
-
-    const text = (data?.candidates?.[0]?.content?.parts || []).map((p) => p.text || "").join("");
-    let out;
-    try { out = JSON.parse(text); } catch { out = {}; }
-
-    // 목록에 있는 이름 · 맞는 단계만 통과. 아니면 빈칸("")
-    const course = {};
-    for (const { key, stage } of STAGES) {
-      const name = out?.[key];
-      course[key] = places.some((p) => p.name === name && p.stage === stage) ? name : "";
-    }
-
-    return res.status(200).json({
-      course,
-      line: (out?.line || "").toString().trim().slice(0, 200),
-    });
+    const result = await pickCourse(places, apiKey);
+    return res.status(200).json(result);
   } catch (err) {
-    return res.status(500).json({ error: "서버 오류: " + err.message });
+    return res.status(err.status || 500).json({ error: (err.status ? "" : "서버 오류: ") + err.message });
   }
+}
+
+// 한마디에 들어간 목록 장소 이름 수
+export function countNames(line, places) {
+  return places.filter((p) => line.includes(p.name)).length;
+}
+
+// 이름 2개 이상이면 한 번 더 요청해도 넘을 때 쓰는 문장 (이름 0개 · 40자 안쪽 · 해요체)
+export const FALLBACK_LINE = "오늘 코스를 골라 봤어요. 지도로 길을 확인해 주세요.";
+const MAX_NAMES = 1;
+
+async function askGemini(places, apiKey) {
+  const userText = "장소 목록\n" + shuffle(places).map((p) => `- ${p.name} | ${p.stage} | ${p.area}`).join("\n");
+  const callGemini = () => fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(MODEL)}:generateContent`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: SYSTEM }] },
+        contents: [{ role: "user", parts: [{ text: userText }] }],
+        generationConfig: {
+          responseMimeType: "application/json",
+          responseSchema: buildSchema(places),
+          maxOutputTokens: 300,
+        },
+      }),
+    }
+  );
+  // Gemini가 잠깐 바쁠 때(503·429)는 1초 쉬고 한 번만 다시 시도
+  let r = await callGemini();
+  if (r.status === 503 || r.status === 429) {
+    await new Promise((ok) => setTimeout(ok, 1000));
+    r = await callGemini();
+  }
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    const err = new Error(data?.error?.message || `Gemini 요청 실패 (${r.status})`);
+    err.status = 502;
+    throw err;
+  }
+  const text = (data?.candidates?.[0]?.content?.parts || []).map((p) => p.text || "").join("");
+  let out;
+  try { out = JSON.parse(text); } catch { out = {}; }
+
+  // 목록에 있는 이름 · 맞는 단계만 통과. 아니면 빈칸("")
+  const course = {};
+  for (const { key, stage } of STAGES) {
+    const name = out?.[key];
+    course[key] = places.some((p) => p.name === name && p.stage === stage) ? name : "";
+  }
+  return { course, line: (out?.line || "").toString().trim().slice(0, 200) };
+}
+
+// 리온이 골라줘: 한마디에 장소 이름이 2개 이상이면 한 번 더 요청하고,
+// 그래도 넘으면 마지막 코스는 그대로 쓰고 한마디만 FALLBACK_LINE으로 바꾼다 (my-feature.md 2차 고침 뒤 결정)
+export async function pickCourse(places, apiKey) {
+  let tries = 0;
+  let result;
+  while (tries < 2) {
+    tries++;
+    result = await askGemini(places, apiKey);
+    if (result.line && countNames(result.line, places) <= MAX_NAMES) {
+      return { ...result, tries, fallback: false };
+    }
+  }
+  return { course: result.course, line: FALLBACK_LINE, tries, fallback: true };
 }
