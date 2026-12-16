@@ -87,6 +87,10 @@
     /* 리온 버튼 (오른쪽 아래 고정) + 리온 창 (챗봇 + 그냥 골라줘) */
     body { padding-bottom: 88px; }
     .fab { position: fixed; right: 16px; bottom: 16px; z-index: 30; display: inline-flex; align-items: center; gap: 6px; min-height: 56px; padding: 4px 14px 4px 6px; background: var(--gold); border: 3px solid var(--line); box-shadow: 4px 4px var(--line); font-weight: 900; }
+    /* 코스 완성 · 다시 고르기 버튼이 화면에 보이면 리온 버튼은 잠깐 비켜 준다 (가림 방지) */
+    .fab { transition: opacity .2s, transform .2s; }
+    .fab.tucked { opacity: 0; transform: translateY(24px); pointer-events: none; visibility: hidden; }
+    @media (prefers-reduced-motion: reduce) { .fab { transition: none; } }
     .fab img { width: 44px; height: 44px; image-rendering: pixelated; }
     .chat { position: fixed; right: 16px; bottom: 16px; z-index: 31; width: min(380px, calc(100vw - 32px)); max-height: min(640px, calc(100vh - 32px)); display: flex; flex-direction: column; border: 3px solid var(--line); background: var(--paper); box-shadow: 5px 5px var(--line); }
     .chat-close { margin-left: auto; min-width: 44px; padding: 0; background: transparent; color: var(--gold); border-color: var(--gold); font-size: 1.1rem; }
@@ -462,6 +466,24 @@
       if (returnFocus) fab.focus();
     }
     fab.addEventListener('click', openChat);
+    // 리온 버튼이 지도 버튼 · [코스 완성하기] · [다시 고르기]와 실제로 겹칠 때만 잠깐 숨긴다
+    // (휴대폰에서는 겹치고, 컴퓨터에서는 '나의 코스' 칸이 옆에 있어서 안 겹친다)
+    function checkTuck() {
+      // 숨김 효과(아래로 24px)와 상관없이, 버튼이 원래 있을 자리로 계산한다
+      const right = innerWidth - 16, bottom = innerHeight - 16;
+      const box = {left: right - fab.offsetWidth, top: bottom - fab.offsetHeight, right, bottom};
+      const hit = [...document.querySelectorAll('#build, #clear-selection, .maps a')].some(el => {
+        const r = el.getBoundingClientRect();
+        return r.width && !(r.right <= box.left || r.left >= box.right || r.bottom <= box.top || r.top >= box.bottom);
+      });
+      fab.classList.toggle('tucked', hit);
+    }
+    // 버튼 몇 개만 재는 가벼운 계산이라 스크롤할 때마다 바로 확인한다
+    const queueTuck = () => checkTuck();
+    addEventListener('scroll', queueTuck, {passive: true});
+    addEventListener('resize', queueTuck);
+    form.addEventListener('change', queueTuck);
+    form.addEventListener('submit', queueTuck);
     document.querySelector('#chat-close').addEventListener('click', () => closeChat());
     document.addEventListener('keydown', event => {
       if (event.key === 'Escape' && !chatBox.hidden) closeChat();
