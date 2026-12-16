@@ -84,8 +84,15 @@
     .pick-ai { background: var(--gold); }
     .pick-ai:disabled { cursor: wait; background: #e7dfee; color: #645b73; }
     .notice { margin: 12px 0 0; font-size: .8rem; color: var(--muted); line-height: 1.5; }
-    /* 리온 챗봇 */
-    .chat { margin-top: 32px; border: 3px solid var(--line); background: var(--paper); box-shadow: 5px 5px var(--line); }
+    /* 리온 버튼 (오른쪽 아래 고정) + 리온 창 (챗봇 + 그냥 골라줘) */
+    body { padding-bottom: 88px; }
+    .fab { position: fixed; right: 16px; bottom: 16px; z-index: 30; display: inline-flex; align-items: center; gap: 6px; min-height: 56px; padding: 4px 14px 4px 6px; background: var(--gold); border: 3px solid var(--line); box-shadow: 4px 4px var(--line); font-weight: 900; }
+    .fab img { width: 44px; height: 44px; image-rendering: pixelated; }
+    .chat { position: fixed; right: 16px; bottom: 16px; z-index: 31; width: min(380px, calc(100vw - 32px)); max-height: min(640px, calc(100vh - 32px)); display: flex; flex-direction: column; border: 3px solid var(--line); background: var(--paper); box-shadow: 5px 5px var(--line); }
+    .chat-close { margin-left: auto; min-width: 44px; padding: 0; background: transparent; color: var(--gold); border-color: var(--gold); font-size: 1.1rem; }
+    .pick-bar { display: flex; align-items: center; gap: 10px; padding: 10px 15px; border-bottom: 2px dotted #c4b7cc; }
+    .pick-bar p { margin: 0; font-size: .8rem; color: var(--muted); line-height: 1.4; }
+    .chat .chat-log { flex: 1; min-height: 120px; max-height: none; }
     .chat-head { display: flex; align-items: center; gap: 12px; padding: 10px 15px; background: var(--violet); color: var(--paper); border-bottom: 3px solid var(--line); }
     .chat-head img { width: 44px; height: 44px; image-rendering: pixelated; flex: none; }
     .chat-head p { margin: 2px 0 0; font-size: .8rem; color: #d9cff5; }
@@ -162,7 +169,6 @@
           <ol id="preview" class="preview"></ol>
           <div class="actions">
             <button class="build" id="build" type="submit" disabled>코스 완성하기</button>
-            <button class="pick-ai" id="rion-pick" type="button">리온이 골라줘</button>
             <button id="clear-selection" type="button">다시 고르기</button>
           </div>
           <p class="notice" id="notice">장소를 모두 고르면 코스를 완성할 수 있어요.</p>
@@ -170,20 +176,30 @@
       </section>
     </form>
 
-    <section class="chat" id="rion-chat" aria-labelledby="chat-heading">
+    <!-- 리온 버튼: 스크롤해도 오른쪽 아래에 그대로. 누르면 리온 창이 열린다 -->
+    <button class="fab" id="rion-fab" type="button" aria-controls="rion-chat" aria-expanded="false">
+      <img id="fab-avatar" alt="" width="44" height="44">리온에게 물어보기
+    </button>
+
+    <section class="chat" id="rion-chat" role="dialog" aria-labelledby="chat-heading" hidden>
       <div class="chat-head">
         <img id="chat-avatar" alt="" width="44" height="44">
         <div>
           <h2 id="chat-heading">리온에게 코스 추천받기</h2>
-          <p>누구랑 왔는지, 뭘 하고 싶은지 말해 주면 R·G·B 한 곳씩 골라 줄게.</p>
+          <p>누구랑 왔는지 말해 주거나, 그냥 골라 달라고 해 줘.</p>
         </div>
+        <button class="chat-close" id="chat-close" type="button" aria-label="리온 창 닫기">✕</button>
+      </div>
+      <!-- 리온이 골라줘 (A1, api/ask.js): 대화 없이 빈 단계만 채운다 -->
+      <div class="pick-bar">
+        <button class="pick-ai" id="rion-pick" type="button">그냥 골라줘</button>
+        <p>대화 없이 아직 안 고른 곳을 리온이 바로 채워요.</p>
       </div>
       <ol class="chat-log" id="chat-log" aria-live="polite"></ol>
       <div class="chips" id="chips">
         <button type="button">가족이랑 왔어</button>
         <button type="button">친구랑 사진 찍고 싶어</button>
         <button type="button">조용히 쉬고 싶어</button>
-        <button type="button">그냥 추천해줘</button>
       </div>
       <form class="chat-form" id="chat-form">
         <input id="chat-input" maxlength="500" autocomplete="off" placeholder="리온에게 말 걸기…" aria-label="리온에게 보낼 말">
