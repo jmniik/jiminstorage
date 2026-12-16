@@ -91,6 +91,14 @@
     .chat { position: fixed; right: 16px; bottom: 16px; z-index: 31; width: min(380px, calc(100vw - 32px)); max-height: min(640px, calc(100vh - 32px)); display: flex; flex-direction: column; border: 3px solid var(--line); background: var(--paper); box-shadow: 5px 5px var(--line); }
     .chat-close { margin-left: auto; min-width: 44px; padding: 0; background: transparent; color: var(--gold); border-color: var(--gold); font-size: 1.1rem; }
     .pick-bar { display: flex; align-items: center; gap: 10px; padding: 10px 15px; border-bottom: 2px dotted #c4b7cc; }
+    .chat-hint { margin: 0; padding: 8px 15px 0; font-size: .82rem; color: #982e44; }
+    .wait { display: flex; align-items: center; gap: 8px; }
+    .spinner { width: 14px; height: 14px; border: 3px solid #c4b7cc; border-top-color: var(--violet); border-radius: 50%; animation: spin .8s linear infinite; flex: none; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
+    .empty-state { padding: 18px; border: 3px dashed var(--line); background: var(--paper); text-align: center; }
+    .empty-state p { margin: 0 0 12px; line-height: 1.55; }
+    .msg.typing::after { content: ''; display: inline-block; width: 10px; height: 10px; margin-left: 6px; border: 2px solid #c4b7cc; border-top-color: var(--violet); border-radius: 50%; animation: spin .8s linear infinite; vertical-align: -1px; }
     .pick-bar .pick-ai { flex: none; white-space: nowrap; }
     .pick-bar p { margin: 0; font-size: .8rem; color: var(--muted); line-height: 1.4; }
     .chat .chat-log { flex: 1; min-height: 120px; max-height: none; }
@@ -204,6 +212,7 @@
         <button type="button">친구랑 사진 찍고 싶어</button>
         <button type="button">조용히 쉬고 싶어</button>
       </div>
+      <p class="chat-hint" id="chat-hint" role="alert" hidden>빈칸이에요. 누구와 왔는지 먼저 적거나 위 버튼을 골라 주세요.</p>
       <form class="chat-form" id="chat-form">
         <input id="chat-input" maxlength="500" autocomplete="off" placeholder="리온에게 말 걸기…" aria-label="리온에게 보낼 말">
         <button id="chat-send" type="submit">보내기</button>
@@ -237,6 +246,13 @@
     const rionComplete = 'data:image/png;base64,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';
 
     const choices = document.querySelector('#choices');
+    // 오류 글 대신 보여 줄 안내 문구. 인터넷이 끊겼는지 먼저 본다.
+    function friendlyError(error, what) {
+      if (!navigator.onLine || error instanceof TypeError) {
+        return what + ' 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.';
+      }
+      return what + ' 못했어요. 잠시 뒤에 다시 눌러 주세요.';
+    }
     const escapeHtml = text => String(text).replace(/[&<>"']/g, ch => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'})[ch]);
 
     async function loadPlaces() {
@@ -248,7 +264,12 @@
         const stage = stages.find(({code, label}) => row.stage === code + ' ' + label);
         if (stage) stage.places.push({name: row.name, area: row.area, query: row.map_query});
       }
-      if (stages.some(({places}) => places.length === 0)) throw new Error('empty stage');
+      const empty = stages.filter(({places}) => places.length === 0);
+      if (empty.length) {
+        const error = new Error('empty stage');
+        error.empty = empty.map(({code, label}) => code + ' ' + label);
+        throw error;
+      }
     }
 
     function renderChoices() {
@@ -267,7 +288,6 @@
       `).join('');
     }
 
-    choices.innerHTML = '<p class="notice">장소를 불러오는 중이에요…</p>';
 
     function update(complete = false) {
       const formData = new FormData(form);
@@ -370,8 +390,13 @@
         const index = formData.get(key);
         if (index !== null) fixed[['see', 'eat', 'walk'][i]] = places[Number(index)].name;
       });
+      if (!navigator.onLine) {
+        addMessage('error', '인터넷이 끊겨서 못 골랐어요. 연결을 확인하고 다시 눌러 주세요.');
+        return;
+      }
       rionPick.disabled = true;
       rionPick.textContent = '리온이 고르는 중…';
+      const waiting = addMessage('model typing', '추천 코스를 찾고 있어요…');
       try {
         const res = await fetch('/api/ask', {
           method: 'POST',
@@ -380,6 +405,7 @@
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.error || '응답 실패 ' + res.status);
+        waiting.remove();
         const names = [data.course?.see, data.course?.eat, data.course?.walk];
         stages.forEach(({key, places}, i) => {
           if (formData.get(key) !== null || !names[i]) return;
@@ -398,8 +424,10 @@
         build.focus({preventScroll: true});
       } catch (error) {
         console.error(error);
-        guide.textContent = '앗, 지금은 못 고르겠어요. 잠시 뒤에 다시 눌러 주세요.';
-        addMessage('error', '앗, 지금은 못 고르겠어요. 잠시 뒤에 다시 눌러 주세요.');
+        waiting.remove();
+        const message = friendlyError(error, '코스를 고르지');
+        guide.textContent = message;
+        addMessage('error', message);
       } finally {
         rionPick.disabled = false;
         rionPick.textContent = '그냥 골라줘';
@@ -412,6 +440,7 @@
     const chatInput = document.querySelector('#chat-input');
     const chatSend = document.querySelector('#chat-send');
     const chips = document.querySelector('#chips');
+    const chatHint = document.querySelector('#chat-hint');
     document.querySelector('#chat-avatar').src = rionIdle;
     const chatHistory = [];
 
@@ -485,13 +514,25 @@
 
     async function sendChat(text) {
       text = text.trim();
-      if (!text || chatSend.disabled) return;
+      if (chatSend.disabled) return;
+      if (!text) {
+        chatInput.placeholder = '누구와 왔는지 먼저 적어 주세요. 예: 가족이랑 왔어';
+        chatHint.hidden = false;
+        chips.hidden = false;
+        chatInput.focus();
+        return;
+      }
+      chatHint.hidden = true;
+      if (!navigator.onLine) {
+        addMessage('error', '인터넷이 끊겨서 리온이 못 들었어요. 연결을 확인하고 다시 보내 주세요.');
+        return;
+      }
       chips.hidden = true;
       addMessage('user', text);
       chatHistory.push({role: 'user', text});
       chatInput.value = '';
       chatSend.disabled = true;
-      const typing = addMessage('model typing', '생각하는 중…');
+      const typing = addMessage('model typing', '추천 코스를 찾고 있어요…');
       try {
         const res = await fetch('/api/chat', {
           method: 'POST',
@@ -506,7 +547,8 @@
       } catch (error) {
         typing.remove();
         chatHistory.pop();
-        addMessage('error', '앗, 지금은 대답을 못 하겠어. 잠시 뒤에 다시 말 걸어 줘. (' + error.message + ')');
+        console.error(error);
+        addMessage('error', friendlyError(error, '리온이 대답을'));
       } finally {
         chatSend.disabled = false;
         chatInput.focus();
@@ -523,14 +565,26 @@
     addMessage('model', '안녕! 나는 리온이야. 누구랑 왔고, 오늘 뭐 하고 싶어? 말해 주면 ACC 주변 코스를 골라 줄게.');
 
     update();
-    loadPlaces().then(() => {
-      renderChoices();
-      update();
-    }).catch(error => {
-      console.error(error);
-      choices.innerHTML = '<p class="notice">장소를 불러오지 못했어요. 잠시 뒤 새로고침해 주세요.</p>';
-      notice.textContent = '장소 목록을 불러오지 못해 코스를 만들 수 없어요.';
-    });
+    function startLoad() {
+      stages.forEach(stage => { stage.places = []; });
+      choices.innerHTML = '<p class="notice wait" role="status"><span class="spinner" aria-hidden="true"></span>장소를 불러오는 중이에요…</p>';
+      loadPlaces().then(() => {
+        renderChoices();
+        update();
+      }).catch(error => {
+        console.error(error);
+        // 결과가 0곳일 때와 연결이 끊겼을 때를 다르게 안내한다
+        const message = error.empty
+          ? '지금은 ' + error.empty.join(' · ') + ' 장소가 0곳이에요. 장소가 준비되면 코스를 만들 수 있어요.'
+          : friendlyError(error, '장소를 불러오지');
+        choices.innerHTML = '<div class="empty-state" role="status"><p></p><button type="button" id="reload-places">다시 불러오기</button></div>';
+        choices.querySelector('p').textContent = message;
+        choices.querySelector('#reload-places').addEventListener('click', startLoad);
+        notice.textContent = '장소 목록이 없어 아직 코스를 만들 수 없어요.';
+        update();
+      });
+    }
+    startLoad();
   </script>
 </body>
 </html>
