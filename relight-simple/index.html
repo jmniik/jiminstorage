@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>다시 켜지는 하루 · 간소화 시안</title>
+<style>
+@font-face{font-family:Pretendard;font-weight:900;font-display:swap;src:url(fonts/Pretendard-Black.subset.woff2)}
+@font-face{font-family:Pretendard;font-weight:600;font-display:swap;src:url(fonts/Pretendard-SemiBold.subset.woff2)}
+@font-face{font-family:DungGeunMo;font-display:swap;src:url(fonts/DungGeunMo.subset.woff2) format("woff2")}
+:root{--ink:#0a0a18;--night:#0d1026;--paper:#fff8e8;--r:#ff4a4a;--g:#56e04a;--b:#3aa5ff;--y:#ffc53a;--line:3px solid var(--ink)}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{font-family:Pretendard,system-ui,"Malgun Gothic",sans-serif;font-weight:600;color:var(--ink);background:var(--night);-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+.px{font-family:DungGeunMo,Pretendard,sans-serif;font-weight:400}
+img{image-rendering:pixelated}
+#app{max-width:480px;margin:0 auto;min-height:100%;position:relative;overflow:hidden}
+.screen{min-height:100vh;min-height:100dvh;display:none;flex-direction:column}
+.screen.on{display:flex}
+
+/* 별 배경 */
+.stars{background:radial-gradient(1px 1px at 12% 18%,#fff 50%,transparent 51%),radial-gradient(1px 1px at 78% 9%,#fff 50%,transparent 51%),radial-gradient(1.5px 1.5px at 40% 30%,#cfd6ff 50%,transparent 51%),radial-gradient(1px 1px at 88% 42%,#fff 50%,transparent 51%),radial-gradient(1px 1px at 22% 55%,#fff 50%,transparent 51%),radial-gradient(1.5px 1.5px at 65% 66%,#fff 50%,transparent 51%),radial-gradient(1px 1px at 8% 82%,#cfd6ff 50%,transparent 51%),radial-gradient(1px 1px at 52% 88%,#fff 50%,transparent 51%),radial-gradient(1px 1px at 93% 78%,#fff 50%,transparent 51%),var(--night)}
+
+/* 1. 첫 화면 */
+#intro{align-items:center;justify-content:center;text-align:center;color:#fff;padding:32px 24px calc(40px + env(safe-area-inset-bottom))}
+#intro .kind{font-size:13px;color:#b9c0e8;letter-spacing:.02em}
+#intro h1{font-size:34px;margin:10px 0 28px;letter-spacing:.04em}
+#intro .rion{width:150px;filter:drop-shadow(0 0 24px rgba(255,240,190,.25));animation:bob 2.4s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(-6px)}}
+.big{display:block;width:100%;max-width:320px;margin:36px auto 0;padding:16px;font-size:18px;background:var(--y);border:var(--line);box-shadow:0 5px 0 var(--ink);border-radius:6px}
+.big:active{transform:translateY(3px);box-shadow:0 2px 0 var(--ink)}
+
+/* 2. 이야기 */
+#story{color:#fff;padding:20px 24px calc(28px + env(safe-area-inset-bottom))}
+#story .top{display:flex;justify-content:space-between;align-items:center;height:32px}
+.sdots{display:flex;gap:6px}.sdots i{width:8px;height:8px;background:#3a3f66}.sdots i.on{background:#fff}
+.skip{font-size:13px;color:#9aa2d6;padding:6px}
+#story .stage{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:26px}
+#story .pic{height:180px;display:flex;align-items:flex-end;justify-content:center;gap:4px}
+#story .pic img{height:150px}
+#story .pic.three img{height:110px}
+#story p.line{font-size:21px;line-height:1.55;min-height:3.2em;word-break:keep-all}
+#story p.line b{font-weight:900}
+.tag{display:inline-block;padding:1px 7px;border:2px solid var(--ink);border-radius:4px;color:var(--ink);font-size:.8em}
+#story .next{font-size:13px;color:#9aa2d6;text-align:center;margin-top:12px}
+
+/* 3. 도장 카드 (메인) */
+#card{background:var(--paper)}
+.head{background:var(--night);color:#fff;padding:18px 20px 22px;border-bottom:var(--line);position:relative}
+.head .row{display:flex;align-items:center;gap:14px}
+.head .rion{width:76px;flex:none;transition:filter .4s}
+.head h2{font-size:19px;line-height:1.35;word-break:keep-all}
+.head small{display:block;font-size:13px;color:#b9c0e8;margin-top:4px;word-break:keep-all}
+.bar{margin-top:16px;display:flex;align-items:center;gap:10px}
+.bar .track{flex:1;height:14px;background:#262a4d;border:2px solid #fff;display:flex}
+.bar .track i{flex:1;border-right:2px solid var(--night)}.bar .track i:last-child{border:0}
+.bar b{font-size:16px;min-width:44px;text-align:right}
+.body{padding:16px 16px calc(32px + env(safe-area-inset-bottom))}
+
+.route{border:var(--line);border-radius:6px;background:#fff;padding:12px 14px;margin-bottom:20px}
+.route h3{font-size:15px;display:flex;justify-content:space-between;align-items:baseline}
+.route h3 span{font-size:12px;color:#6b6456;font-weight:600}
+.route .path{font-size:14px;margin:6px 0 10px;line-height:1.5;word-break:keep-all}
+.route .path em{font-style:normal;color:#6b6456}
+.seg{display:flex;gap:6px;margin-bottom:10px}
+.seg button{flex:1;padding:7px;border:2px solid var(--ink);border-radius:4px;font-size:13px;background:#fff}
+.seg button.on{background:var(--ink);color:#fff}
+.links{display:flex;gap:8px}
+.links a{flex:1;text-align:center;padding:9px 4px;border:2px solid var(--ink);border-radius:4px;font-size:13px;color:var(--ink);text-decoration:none}
+.links a.n{background:#2fd35a}.links a.k{background:#fee500}
+
+.grp{margin-bottom:18px}
+.grp h3{font-size:16px;display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.grp h3 i{width:12px;height:12px;background:var(--c);border:2px solid var(--ink)}
+.grp h3 small{font-size:12px;color:#6b6456;font-weight:600;margin-left:auto}
+.cells{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.cell{background:#fff;border:var(--line);border-radius:6px;padding:10px 4px 9px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:6px;min-height:118px}
+.cell img{width:54px;height:54px;object-fit:contain;opacity:.55}
+.cell b{font-size:12.5px;line-height:1.3;word-break:keep-all}
+.cell small{font-size:11px;color:#8a8170}
+.cell.got{background:color-mix(in srgb,var(--c) 18%,#fff)}
+.cell.got img{opacity:1}
+.cell.got small{color:var(--ink)}
+.cell:active{transform:translateY(2px)}
+
+.done{border:var(--line);border-radius:6px;background:var(--y);padding:16px;text-align:center;margin-bottom:20px;display:none}
+.done.on{display:block}
+.done b{font-size:17px;display:block;margin-bottom:4px}
+.done p{font-size:13px}
+.done .goods{margin-top:12px;padding:10px;border:2px dashed var(--ink);border-radius:4px;font-size:12px;background:#fff8}
+.foot{font-size:11.5px;color:#8a8170;line-height:1.6;margin-top:8px;word-break:keep-all}
+.foot a{color:inherit}
+.again{font-size:12px;color:#8a8170;text-decoration:underline;margin-top:6px}
+
+/* 장소 시트 */
+.dim{position:fixed;inset:0;background:rgba(10,10,24,.55);opacity:0;pointer-events:none;transition:opacity .2s;z-index:10}
+.dim.on{opacity:1;pointer-events:auto}
+.sheet{position:fixed;left:50%;bottom:0;width:100%;max-width:480px;max-height:86vh;max-height:86dvh;overflow:auto;background:var(--paper);border:var(--line);border-bottom:0;border-radius:14px 14px 0 0;transform:translate(-50%,105%);transition:transform .25s;z-index:11;padding:10px 18px calc(22px + env(safe-area-inset-bottom))}
+.sheet.on{transform:translate(-50%,0)}
+.grab{width:44px;height:5px;background:#cfc6b2;border-radius:3px;margin:0 auto 12px}
+.sheet .x{position:absolute;right:10px;top:8px;width:40px;height:40px;font-size:22px}
+.sheet .ctag{display:inline-block;font-size:12px;padding:2px 8px;border:2px solid var(--ink);border-radius:4px;background:var(--c)}
+.sheet h3{font-size:22px;margin:8px 0 2px}
+.sheet .area{font-size:13px;color:#6b6456}
+.sheet .desc{font-size:15px;line-height:1.6;margin:12px 0 14px;word-break:keep-all}
+.sheet .note{font-size:12.5px;background:#fff;border:2px solid var(--ink);border-radius:4px;padding:8px 10px;margin:-4px 0 14px}
+.stampbtn{display:flex;align-items:center;gap:12px;width:100%;padding:12px 14px;border:var(--line);border-radius:6px;background:var(--c);box-shadow:0 4px 0 var(--ink);text-align:left;margin-bottom:16px}
+.stampbtn img{width:44px;height:44px}
+.stampbtn b{font-size:16px;display:block}.stampbtn small{font-size:12px}
+.stampbtn:disabled{box-shadow:none;cursor:default;background:#fff}
+.stampbtn:active:not(:disabled){transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
+.picks{list-style:none;margin:0 0 14px}
+.picks li{border-top:2px solid #e4dccb;padding:10px 0}
+.picks li:first-child{border-top:0}
+.picks .t{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.picks .t b{font-size:15px}.picks .t span{font-size:12px;color:#6b6456;white-space:nowrap}
+.picks p{font-size:13px;line-height:1.5;margin:3px 0 6px;color:#3d3829;word-break:keep-all}
+.picks .mini{display:flex;gap:6px}.picks .mini a{font-size:12px;padding:4px 8px;border:2px solid var(--ink);border-radius:4px;color:var(--ink);text-decoration:none}
+.priv{font-size:11.5px;color:#8a8170;margin-top:12px;line-height:1.5}
+
+/* 알림 */
+.toast{position:fixed;left:50%;top:14px;transform:translate(-50%,-150%);width:calc(100% - 28px);max-width:440px;background:#fff;border:var(--line);border-radius:6px;padding:10px 12px;display:flex;align-items:center;gap:10px;z-index:20;transition:transform .25s;box-shadow:0 4px 0 var(--ink)}
+.toast.on{transform:translate(-50%,0)}
+.toast img{width:40px;height:40px}
+.toast b{display:block;font-size:15px}.toast small{font-size:12.5px;color:#4a4436;line-height:1.4}
+</style>
+</head>
+<body>
+<div id="app">
+
+<!-- 1. 첫 화면: 버튼 하나 -->
+<section class="screen stars on" id="intro">
+  <span class="kind">광주 동구 · 걸어서 하루 여행 기획전</span>
+  <h1 class="px">다시 켜지는 하루</h1>
+  <img class="rion" src="img/white-idle.png" alt="빛을 잃은 전구 리온">
+  <button class="big px" id="start">시작하기</button>
+</section>
+
+<!-- 2. 이야기: 한 화면에 한두 줄 -->
+<section class="screen stars" id="story" aria-live="polite">
+  <div class="top"><div class="sdots" id="sdots"></div><button class="skip" id="skip">건너뛰기</button></div>
+  <div class="stage" id="sstage"></div>
+  <p class="next" id="snext">화면을 누르면 넘어가요 ▶</p>
+</section>
+
+<!-- 3. 도장 카드 = 메인 -->
+<section class="screen" id="card">
+  <div class="head">
+    <div class="row">
+      <img class="rion" id="hrion" src="img/white-idle.png" alt="리온">
+      <div><h2 id="htitle"></h2><small id="hsub"></small></div>
+    </div>
+    <div class="bar"><div class="track" id="track"></div><b class="px" id="hcount"></b></div>
+  </div>
+  <div class="body">
+    <div class="done" id="done">
+      <b class="px">리온이 다시 켜졌어요!</b>
+      <p>보고, 먹고, 걷는 빛 조각 8개를 다 모았어요.</p>
+      <div class="goods">굿즈 안내가 들어갈 자리 (원본 사이트의 굿즈 화면 연결)</div>
+    </div>
+
+    <div class="route">
+      <h3>추천 동선 <span id="rmeta"></span></h3>
+      <div class="seg" id="rseg"><button data-r="0" class="on">짧게</button><button data-r="1">길게</button></div>
+      <p class="path" id="rpath"></p>
+      <div class="links"><a class="n" id="rn" target="_blank" rel="noopener">네이버 길찾기</a><a class="k" id="rk" target="_blank" rel="noopener">카카오 길찾기</a></div>
+    </div>
+
+    <div id="groups"></div>
+
+    <p class="foot">위치는 도장 찍을 때만 확인하고 저장하거나 보내지 않아요. 도장은 이 휴대폰에만 남아요.<br>
+    장소 정보 출처: 다시 켜지는 하루 팀 사이트 <a href="https://relight-day.vercel.app/" target="_blank" rel="noopener">relight-day.vercel.app</a> (2026-12-16 확인)</p>
+    <button class="again" id="again">처음 이야기 다시 보기</button>
+  </div>
+</section>
+
+</div>
+
+<div class="dim" id="dim"></div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="stitle"><div class="grab"></div><button class="x" id="sx" aria-label="닫기">✕</button><div id="sbody"></div></div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+
+/* ===== 장소 데이터 (원본 사이트에서 가져옴) ===== */
+const PL={
+ b:[{id:'b1',name:'ACC 문화창조원',area:'국립아시아문화전당',d:'ACC 안에 있는 큰 전시관에서 미디어아트와 현대미술 전시를 볼 수 있어요.',kid:24555318,kx:482127,ky:458793,mx:14128841.63,my:4184012.10},
+    {id:'b2',name:'전일빌딩245',area:'금남로',d:'5·18 때 헬기 총탄 자국이 남은 건물이에요. 전시를 보고 나서 8층 카페에서 광장을 내려다볼 수 있어요.',kid:23996219,kx:481483,ky:458888,mx:14128526.90,my:4184058.48},
+    {id:'b3',name:'옛 전남도청 전시관',area:'문화전당역',d:'5·18 마지막 항쟁지를 되살린 전시관에서 그날의 기록을 볼 수 있어요.',kid:777465572,kx:481657,ky:458456,mx:14128612.10,my:4183846.50}],
+ r:[{id:'r2',name:'베네루모 동명',cat:'food',menu:'이탈리안',d:'스테이크 전문 레스토랑. 파스타도 있고 코스는 따로 문의',kid:'1464284884',kx:482398,ky:459399,mx:14128973.9,my:4184309.73},
+    {id:'r3',name:'소바 쿄다이',cat:'food',menu:'소바',d:'호남 최초 마제소바 전문점. 겨울엔 고등어·우삼겹 온소바도 있음',kid:'570792129',kx:482766,ky:459213,mx:14129153.61,my:4184218.53},
+    {id:'r4',name:'하이스트리트 동명본점',cat:'food',menu:'멕시칸 타코',d:'옥수수 100% 또르띠야로 만드는 직화구이 스트리트 타코집',kid:'2043797572',kx:482341,ky:459380,mx:14128945.89,my:4184300.34},
+    {id:'r5',name:'미유제면소',cat:'food',menu:'쌀국수',d:'한국인 입맛에 맞춘 쌀국수집. 맑은 국물과 진한 국물 중에 고름',kid:'382429112',kx:482027,ky:459489,mx:14128792.27,my:4184353.8},
+    {id:'r6',name:'솔밭솥밥',cat:'food',menu:'솥밥',d:'제철 재료로 짓는 프리미엄 솥밥집 (솔밭솥밥 동명본점)',kid:'1072115660',kx:482368,ky:459441,mx:14128959.14,my:4184330.2},
+    {id:'r7',name:'폴리아',cat:'food',menu:'파스타',d:'오너 셰프가 직접 만든 소스로 파스타·리조또를 내는 양식집',kid:'255950375',kx:482536,ky:459457,mx:14129041.37,my:4184338.34},
+    {id:'r8',name:'JB로스터리',cat:'cafe',menu:'로스터리 카페',d:'정통 에스프레소를 싸게 즐기는 로스터리 스탠딩 커피바',kid:'1288312626',kx:482332,ky:459187,mx:14128941.62,my:4184205.71},
+    {id:'r9',name:'티앗',cat:'cafe',menu:'홍차 전문점',d:'제대로 우린 홍차와 밀크티를 파는 홍차 전문점',kid:'1969815297',kx:482765,ky:459355,mx:14129153.25,my:4184288.15},
+    {id:'r10',name:'후스인더하우스',cat:'cafe',menu:'브런치 카페',d:'120시간 직접 염지한 잠봉뵈르가 시그니처인 브런치 카페',kid:'33614583',kx:482069,ky:459417,mx:14128812.89,my:4184318.47},
+    {id:'r11',name:'파더스베이글 본점',cat:'cafe',menu:'베이글·샐러드',d:'직접 반죽해 저온 숙성한 천연 발효 베이글 전문점',kid:'1623222',kx:481993,ky:459239,mx:14128775.83,my:4184230.96},
+    {id:'r12',name:'카페호시정',cat:'cafe',menu:'카페',d:'매장에서 직접 만드는 치즈케이크 12종이 인기인 카페',kid:'619851623',kx:482891,ky:459274,mx:14129215.01,my:4184248.33},
+    {id:'r13',name:'스트럭트',cat:'cafe',menu:'카페',d:'인테리어가 멋지고 조용히 작업하기 좋은 카페. 아인슈페너 등 커피 메뉴가 있음',kid:'406153588',kx:482855,ky:459339,mx:14129197.26,my:4184280.33},
+    {id:'r14',name:'고사리',cat:'cafe',menu:'디저트 카페',d:'생크림 과일 산도와 계절 디저트가 인기인 아기자기한 디저트 카페',kid:'945345571',kx:482416,ky:459315,mx:14128982.60,my:4184268.54},
+    {id:'r15',name:'미리아드',cat:'cafe',menu:'베이커리 카페',d:'만겹 크루아상과 퀸아망이 인기인 베이커리 카페. 빵에 커피를 곁들이기 좋음',kid:'518565014',kx:482792,ky:459234,mx:14129166.25,my:4184228.46}],
+ g:[{id:'g1',name:'ACC 하늘마당',area:'국립아시아문화전당',note:'하늘마당 개방 기간은 가기 전에 확인해 주세요.',d:'ACC 지붕 위에 있는 잔디 언덕이라 돗자리를 깔고 쉬거나 노을을 보기 좋아요.',kid:24727634,kx:482115,ky:459023,mx:14128835.68,my:4184124.99},
+    {id:'g2',name:'5·18민주광장',area:'옛 전남도청 앞',d:'분수와 시계탑이 있는 광장이라 금남로를 따라 걷기 좋아요.',kid:25022571,kx:481730,ky:458652,mx:14128647.69,my:4183942.74},
+    {id:'g3',name:'ACC 아시아문화광장',area:'국립아시아문화전당',d:'ACC 앞마당에 있는 넓은 광장이라 건물 사이를 천천히 걷기 좋아요.',kid:21766250,kx:481877,ky:458396,mx:14128719.62,my:4183817.14}]};
+const GK={b:{t:'보고',c:'#ff4a4a',face:'red',sub:'전시를 보고'},r:{t:'먹고',c:'#56e04a',face:'green',sub:'동명동에서 먹고'},g:{t:'걷고',c:'#3aa5ff',face:'blue',sub:'광장을 걷고'}},GO=['b','r','g'];
+const PID={};GO.forEach(k=>PL[k].forEach(p=>{p.k=k;PID[p.id]=p}));
+
+/* 도장 8칸: 동명동은 음식점·카페 각 1칸 (원본과 같음) */
+const STAMP=['b1','b3','b2','dfood','dcafe','g1','g2','g3'];
+const SGRP={b1:'b',b3:'b',b2:'b',dfood:'r',dcafe:'r',g1:'g',g2:'g',g3:'g'};
+const SNAME={dfood:'동명동 음식점',dcafe:'동명동 카페'};
+const sName=k=>SNAME[k]||PID[k].name, sCol=k=>GK[SGRP[k]].c;
+
+/* 추천 동선 (원본의 짧은/긴 코스와 걸음 시간) */
+const REC=[{ids:['b3','g2','r5'],meta:'3곳 · 걸어서 약 9분(0.6km)'},
+           {ids:['b2','b3','b1','r10','g1'],meta:'5곳 · 걸어서 약 16분(1.1km)'}];
+
+const enc=encodeURIComponent;
+const nPt=p=>`${p.mx},${p.my},${enc(p.name)},,`;
+const nRoute=a=>'https://map.naver.com/p/directions/'+nPt(a[0])+'/'+nPt(a[a.length-1])+'/'+(a.length>2?a.slice(1,-1).map(nPt).join(':'):'-')+'/walk';
+const kRoute=a=>'https://map.kakao.com/?map_type=TYPE_MAP&target=walk&rt='+a.flatMap(p=>[p.kx,p.ky]).join('%2C')+a.map((p,i)=>`&rt${i+1}=${enc(p.name)}`).join('')+(a.every(p=>p.kid)?'&rtIds=%2C'+a.map(p=>p.kid).join('%2C'):'');
+const nOne=p=>'https://map.naver.com/p/search/'+enc(p.name+(p.cat?' 동명동':''));
+const kOne=p=>'https://place.map.kakao.com/'+p.kid;
+const ll=p=>[(2*Math.atan(Math.exp(p.my/6378137))-Math.PI/2)*180/Math.PI,p.mx/6378137*180/Math.PI];
+
+/* ===== 도착 판정 (원본 로직 그대로) ===== */
+const GPS={
+ b1:{pt:[[35.14800,126.92154]],r:100}, b3:{pt:[[35.14678,126.91948]],r:70}, b2:{pt:[[35.14834,126.91872]],r:60},
+ dfood:{area:[[35.14951,126.92227],[35.14936,126.92238],[35.14905,126.92303],[35.14858,126.92376],[35.14820,126.92430],[35.14809,126.92502],[35.14850,126.92494],[35.14886,126.92515],[35.14884,126.92561],[35.14915,126.92653],[35.14920,126.92700],[35.14907,126.92779],[35.14927,126.92819],[35.14961,126.92817],[35.14965,126.92737],[35.14996,126.92526],[35.15050,126.92534],[35.15075,126.92349],[35.15113,126.92211],[35.15043,126.92092],[35.14963,126.92214]],r:40},
+ g1:{area:[[35.14835,126.92168],[35.14930,126.92188],[35.14939,126.92126],[35.14844,126.92106]],r:30},
+ g2:{pt:[ll(PID.g2)],r:60}, g3:{pt:[ll(PID.g3)],r:60}};
+GPS.dcafe=GPS.dfood;
+const D=Math.PI/180,GPS_SLACK=40,GPS_BAD=150,GPS_WAIT=15000;
+const DEMO=new URLSearchParams(location.search).has('demo');  // 주소 끝에 ?demo → 위치 확인 없이 찍힘 (연습용)
+function distTo(k,lat,lng){const G=GPS[k],ky=111320,kx=ky*Math.cos(lat*D),P=a=>a.map(([y,x])=>[(x-lng)*kx,(y-lat)*ky]);let best=Infinity;
+ const seg=(a,b)=>{const dx=b[0]-a[0],dy=b[1]-a[1],t=Math.max(0,Math.min(1,-(a[0]*dx+a[1]*dy)/(dx*dx+dy*dy||1)));best=Math.min(best,Math.hypot(a[0]+t*dx,a[1]+t*dy))};
+ if(G.pt)P(G.pt).forEach(a=>{best=Math.min(best,Math.hypot(a[0],a[1]))});
+ if(G.area){const a=P(G.area);let inn=false;for(let i=0,j=a.length-1;i<a.length;j=i++){seg(a[j],a[i]);if((a[i][1]>0)!==(a[j][1]>0)&&0<(a[j][0]-a[i][0])*(0-a[i][1])/(a[j][1]-a[i][1])+a[i][0])inn=!inn}if(inn)best=0}
+ return Math.max(0,best-G.r)}
+const mTxt=m=>m>=1000?(m/1000).toFixed(1)+'km':Math.max(10,Math.round(m/10)*10)+'m';
+function checkGPS(k){return new Promise(res=>{
+ if(DEMO)return setTimeout(()=>res({ok:true}),500);
+ if(!isSecureContext||!navigator.geolocation)return res({err:'none'});
+ let best=null,id=null,done=false,t2;
+ const end=r=>{if(done)return;done=true;clearTimeout(tm);clearTimeout(t2);if(id!==null)navigator.geolocation.clearWatch(id);res(r)};
+ const judge=()=>!best?{err:'time'}:best.acc>GPS_BAD?{err:'blur'}:{far:best.left};
+ const tm=setTimeout(()=>end(judge()),GPS_WAIT+30000);
+ id=navigator.geolocation.watchPosition(p=>{const{latitude:a,longitude:o,accuracy:acc}=p.coords,left=distTo(k,a,o);
+  if(acc<=GPS_BAD&&left<=Math.min(acc,GPS_SLACK))return end({ok:true});
+  if(!best||acc<best.acc)best={acc,left};
+  if(acc<=GPS_BAD&&(left>1000||acc<=40&&left>100))return end({far:left});
+  if(!t2)t2=setTimeout(()=>end(judge()),6000);
+ },e=>{if(e.code===1)end({err:'deny'});else end(best?judge():{err:'time'})},{enableHighAccuracy:true,maximumAge:0,timeout:GPS_WAIT})})}
+const GMSG={none:['여기서는 위치를 쓸 수 없어요','크롬이나 사파리에서 https 주소로 열어 주세요.'],
+ deny:['위치 허용이 꺼져 있어요','브라우저 설정에서 위치를 허용해 주세요.'],
+ time:['위치를 못 찾았어요','휴대폰 위치(GPS)가 켜져 있는지 보고 다시 눌러 주세요.'],
+ blur:['위치가 아직 흐릿해요','건물 밖이나 창가로 나와서 다시 눌러 주세요.']};
+
+/* ===== 저장 ===== */
+const SKEY=DEMO?'relight-simple-demo':'relight-simple-stamps',SEEN='relight-simple-seen';
+let got=new Set();try{got=new Set((JSON.parse(localStorage.getItem(SKEY))||[]).filter(k=>STAMP.includes(k)))}catch(e){}
+const save=()=>{try{localStorage.setItem(SKEY,JSON.stringify([...got]))}catch(e){}};
+
+/* ===== 화면 전환 ===== */
+const show=id=>{document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on',s.id===id));scrollTo(0,0)};
+
+/* ===== 이야기 (한 화면 한두 줄) ===== */
+const STORY=[
+ {pic:['white-idle'],t:'전구 <b>리온</b>은 바쁘게 살다가<br>그만 빛을 잃었어요.'},
+ {pic:['red','green','blue'],t:'다시 켜지려면<br><span class="tag" style="background:var(--r)">보고</span> <span class="tag" style="background:var(--g)">먹고</span> <span class="tag" style="background:var(--b)">걷고</span><br>세 가지 빛 조각이 필요해요.'},
+ {pic:['white-idle'],t:'빛 조각은 빛고을 광주,<br>동구의 <b>8곳</b>에 숨어 있어요.'},
+ {pic:['stamp-white'],t:'그곳에 가서 <b>도장</b>을 찍으면<br>빛 조각이 리온에게 모여요.',last:true}];
+let si=0;
+function drawStory(){const s=STORY[si];
+ $('sdots').innerHTML=STORY.map((_,i)=>`<i class="${i<=si?'on':''}"></i>`).join('');
+ $('sstage').innerHTML=`<div class="pic${s.pic.length>1?' three':''}">${s.pic.map(p=>`<img src="img/${p}.png" alt="">`).join('')}</div><p class="line">${s.t}</p>${s.last?'<button class="big px" id="getcard">도장 카드 받기</button>':''}`;
+ $('snext').style.visibility=s.last?'hidden':'visible';
+ if(s.last)$('getcard').onclick=e=>{e.stopPropagation();toCard()}}
+$('story').addEventListener('click',e=>{if(e.target.closest('#skip,#getcard'))return;if(si<STORY.length-1){si++;drawStory()}});
+$('skip').onclick=e=>{e.stopPropagation();toCard()};
+$('start').onclick=()=>{si=0;drawStory();show('story')};
+$('again').onclick=()=>{si=0;drawStory();show('story')};
+function toCard(){try{localStorage.setItem(SEEN,'1')}catch(e){}drawCard();show('card')}
+
+/* ===== 도장 카드 ===== */
+const grpDone=g=>STAMP.filter(k=>SGRP[k]===g&&got.has(k)).length;
+function drawCard(){const n=got.size,T=STAMP.length,lit=GO.filter(g=>grpDone(g)>0);
+ const face=n===T?'yellow':lit.length===1?GK[lit[0]].face:'white';
+ $('hrion').src=`img/${face}-idle.png`;
+ $('hrion').style.filter=n===0?'brightness(.75)':`drop-shadow(0 0 ${6+n*2}px rgba(255,230,150,${.25+n*.06}))`;
+ $('htitle').textContent=n===0?'리온은 아직 꺼져 있어요':n===T?'리온이 다시 환하게 켜졌어요':`빛 조각 ${n}개를 찾았어요`;
+ $('hsub').textContent=n===0?'아래 장소에 가서 도장을 찍어 주세요.':n===T?'함께 걸어 줘서 고마워요.':`${T-n}곳만 더 가면 리온이 다시 켜져요.`;
+ $('hcount').textContent=`${n}/${T}`;
+ $('track').innerHTML=STAMP.map(k=>`<i style="${got.has(k)?'background:'+sCol(k):''}"></i>`).join('');
+ $('done').classList.toggle('on',n===T);
+ $('groups').innerHTML=GO.map(g=>`<div class="grp" style="--c:${GK[g].c}"><h3><i></i>${GK[g].t} <small>${grpDone(g)} / ${STAMP.filter(k=>SGRP[k]===g).length}</small></h3><div class="cells">${
+  STAMP.filter(k=>SGRP[k]===g).map(k=>{const on=got.has(k);return `<button class="cell${on?' got':''}" style="--c:${sCol(k)}" data-k="${k}" aria-label="${sName(k)} ${on?'도장 찍힘':'장소 보기'}"><img src="img/stamp-${on?GK[g].face:'white'}.png" alt=""><b>${sName(k)}</b><small>${on?'도장 완료':'눌러서 보기'}</small></button>`}).join('')}</div></div>`).join('');
+ drawRoute()}
+let ri=0;
+function drawRoute(){const r=REC[ri],a=r.ids.map(i=>PID[i]);
+ $('rmeta').textContent=r.meta;
+ $('rpath').innerHTML=a.map(p=>`<span style="color:${GK[p.k].c};font-weight:900">●</span> ${esc(p.name)}`).join(' <em>→</em> ');
+ $('rn').href=nRoute(a);$('rk').href=kRoute(a);
+ $('rseg').querySelectorAll('button').forEach(b=>b.classList.toggle('on',+b.dataset.r===ri))}
+$('rseg').onclick=e=>{const b=e.target.closest('button');if(b){ri=+b.dataset.r;drawRoute()}};
+$('groups').onclick=e=>{const c=e.target.closest('.cell');if(c)openSheet(c.dataset.k)};
+
+/* ===== 장소 시트 ===== */
+let openK=null;
+function sheetHTML(k){const g=SGRP[k],c=GK[g].c,on=got.has(k);
+ const btn=`<button class="stampbtn" id="stampgo" style="--c:${c}" ${on?'disabled':''}><img src="img/stamp-${on?GK[g].face:'white'}.png" alt=""><span><b>${on?'도장 완료!':'여기서 도장 찍기'}</b><small>${on?'이곳의 빛 조각을 찾았어요.':'도착했으면 눌러요. 위치를 한 번 확인해요.'}</small></span></button>`;
+ if(SNAME[k]){const cat=k==='dfood'?'food':'cafe',list=PL.r.filter(p=>p.cat===cat);
+  return `<span class="ctag" style="--c:${c}">${GK[g].t}</span><h3 id="stitle">${SNAME[k]}</h3><p class="area">동명동 · 아무 곳이나 한 곳</p>
+  <p class="desc">동명동에 있는 ${cat==='food'?'음식점':'카페'} 아무 곳에서나 도장을 찍을 수 있어요. 골라 볼 만한 곳 ${list.length}곳이에요.</p>${btn}
+  <ul class="picks">${list.map(p=>`<li><div class="t"><b>${esc(p.name)}</b><span>${esc(p.menu)}</span></div><p>${esc(p.d)}</p><div class="mini"><a href="${nOne(p)}" target="_blank" rel="noopener">네이버</a><a href="${kOne(p)}" target="_blank" rel="noopener">카카오</a></div></li>`).join('')}</ul>
+  <p class="priv">위치는 도장 찍을 때만 확인하고 저장하거나 보내지 않아요.</p>`}
+ const p=PID[k];
+ return `<span class="ctag" style="--c:${c}">${GK[g].t}</span><h3 id="stitle">${esc(p.name)}</h3><p class="area">${esc(p.area)}</p>
+ <p class="desc">${esc(p.d)}</p>${p.note?`<p class="note">${esc(p.note)}</p>`:''}${btn}
+ <div class="links"><a class="n" href="${nOne(p)}" target="_blank" rel="noopener">네이버 지도</a><a class="k" href="${kOne(p)}" target="_blank" rel="noopener">카카오맵</a></div>
+ <p class="priv">위치는 도장 찍을 때만 확인하고 저장하거나 보내지 않아요.</p>`}
+function openSheet(k){openK=k;$('sbody').innerHTML=sheetHTML(k);$('sheet').scrollTop=0;$('sheet').classList.add('on');$('dim').classList.add('on');bindStamp()}
+function closeSheet(){openK=null;$('sheet').classList.remove('on');$('dim').classList.remove('on')}
+$('dim').onclick=closeSheet;$('sx').onclick=closeSheet;
+addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet()});
+function bindStamp(){const b=$('stampgo');if(b&&!b.disabled)b.onclick=()=>stampHere(openK)}
+
+/* ===== 도장 찍기 ===== */
+let busy=false;
+async function stampHere(k){if(busy||got.has(k))return;busy=true;
+ toast('white','위치를 확인하고 있어요…',sName(k),0);
+ const r=await checkGPS(k);busy=false;
+ if(r.ok){got.add(k);save();drawCard();if(openK===k){$('sbody').innerHTML=sheetHTML(k);bindStamp()}
+  toast(GK[SGRP[k]].face,`도장 쾅! ${sName(k)}`,got.size===STAMP.length?'8개 다 모았어요. 리온이 다시 켜졌어요!':`도장 ${got.size} / ${STAMP.length}`);return}
+ if(r.far!==undefined)toast('white','아직 조금 멀어요',`${sName(k)}까지 약 ${mTxt(r.far)} 남았어요. 도착해서 다시 눌러 주세요.`);
+ else toast('white',...GMSG[r.err])}
+function toast(face,t,s,ms=4200){const e=$('toast');e.innerHTML=`<img src="img/stamp-${face}.png" alt=""><div><b>${esc(t)}</b><small>${esc(s)}</small></div>`;e.classList.add('on');clearTimeout(e._h);if(ms)e._h=setTimeout(()=>e.classList.remove('on'),ms)}
+
+/* 이미 이야기를 본 사람은 바로 도장 카드로 */
+try{if(localStorage.getItem(SEEN)){drawCard();show('card')}}catch(e){}
+</script>
+</body>
+</html>
