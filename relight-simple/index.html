@@ -67,9 +67,9 @@ p.lead{font-size:14.5px;color:var(--mute);line-height:1.55;word-break:keep-all;m
 .steps{list-style:none;text-align:left;display:flex;flex-direction:column;gap:6px;margin:0 0 16px;padding:12px 14px;border-radius:20px;background:rgba(255,255,255,.6);font-size:14px}
 .steps i{font-style:normal;display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--y);font-size:12px;font-weight:900;margin-right:8px}
 .intro .meta{font-size:12.5px;color:var(--mute);margin-top:14px;line-height:1.6}
-.story{text-align:center;padding-top:4px;cursor:pointer;min-height:100%;display:flex;flex-direction:column}
+.story{text-align:center;padding-top:4px;display:flex;flex-direction:column}
 .sdots{display:flex;justify-content:center;gap:6px;margin:4px 0 14px}.sdots i{width:7px;height:7px;border-radius:50%;background:rgba(42,44,69,.18)}.sdots i.on{background:var(--ink)}
-.story p.line{font-size:21px;font-weight:900;line-height:1.5;word-break:keep-all;flex:1;display:flex;flex-direction:column;justify-content:center}
+.story .sp p{font-size:15px;line-height:1.65;color:#3d3f5c;word-break:keep-all;margin-top:4px}
 .story .fr{display:flex;justify-content:center;gap:2px;margin-bottom:6px}.story .fr img{height:66px}
 .story .next{font-size:12.5px;color:var(--mute);margin-top:12px}
 
@@ -485,7 +485,7 @@ $('qtrack').onclick=()=>openCard();
    아래 패널 — 화면마다 내용만 바꿈, 처음 들어올 때 아래에서 올라옴
    ===================================================================== */
 let view='intro',si=0,step=0,rcat='food',ri=null,courseMsg='';
-const PH={intro:'auto',story:'38dvh',how:'54dvh',pick:'56dvh',course:'56dvh'};
+const PH={intro:'auto',story:'auto',how:'54dvh',pick:'56dvh',course:'56dvh'};
 function setView(v,opt={}){const first=view!==v||opt.force;view=v;const p=$('panel');p.classList.remove('tall');
  p.style.setProperty('--ph',PH[v]==='auto'?'auto':PH[v]);render();
  if(first){$('pv').classList.remove('fade');void $('pv').offsetWidth;$('pv').classList.add('fade');$('pv').scrollTop=0}}
@@ -498,14 +498,18 @@ function vIntro(){return [`<div class="intro"><span class="kick">광주 동구 �
  <ol class="steps"><li><i>1</i>보고 · 먹고 · 걷고 코스 고르기</li><li><i>2</i>코스 따라 걸으며 도장 찍기</li><li><i>3</i>도장마다 위 바의 리온이 한 칸씩</li></ol>
  <button class="btn" data-go="story">${mine.length?'처음부터 새로 만들기':'시작하기'}</button>${mine.length?`<button class="btn2" style="width:100%;margin-top:8px" data-go="course">내가 만든 코스 이어 보기 (${mine.length}곳)</button>`:''}
  <p class="meta">보고 · 먹고 · 걷고 20곳 중에서 골라요<br>기획전은 오후 6시에 닫아요 (ACC 마감 기준)</p></div>`]}
+/* 이야기: 원본 사이트 장면 글 그대로. 넘길 때마다 행성이 다음 장면으로 굴러감 */
 const STORY=[
- {t:'전구 리온은 바쁘게 살다가<br>빛을 잃었어요.'},
- {fr:1,t:'보고 · 먹고 · 걷는 곳에<br>빛 조각이 숨어 있대요.'},
- {t:'함께 갈 곳을 골라<br>오늘의 코스를 만들어 줄래요?',last:1}];
-function vStory(){const s=STORY[si];return [`<div class="story" data-snext><div class="sdots">${STORY.map((_,i)=>`<i class="${i<=si?'on':''}"></i>`).join('')}</div>
- <p class="line">${s.fr?`<span class="fr"><img class="px" src="img/red.png" alt=""><img class="px" src="img/green.png" alt=""><img class="px" src="img/blue.png" alt=""></span>`:''}${s.t}</p>
- ${s.last?'<button class="btn" data-go="how">코스 만들기</button>':'<p class="next">화면을 누르면 넘어가요 ›</p>'}</div>`,
- s.last?'':`<button class="ghost" data-go="how">건너뛰기</button>`]}
+ {c:'#e9e8ff',f:'white',t:'빛을 잃은 하루',p:['전구 ‘리온’이 바쁘게 살다 자신을 돌보지 못해 빛을 잃었어요.','다시 빛을 내려면 빛 조각을 찾아야 한대요.','빛 조각은 빛의 3원색을 따라 3색의 빛 조각이 있어요.','빛 조각을 찾으러 빛고을 광주로 가는 리온이의 여정에 함께해주세요.']},
+ {c:PAL.b,f:'red',t:'빨간 빛 조각, 보고',p:['광주는 민주화의 도시이자 문화의 도시래요.','옛 전남도청 전시관과 전일빌딩에서 광주의 민주화 역사를 알아보고,','ACC 문화창조원에서 현재 전시중인 여러 전시를 찬찬히 보아요.']},
+ {c:PAL.r,f:'green',t:'초록 빛 조각, 먹고',p:['ACC 근처 동명동에 여러 맛집들이 있어요.','같이 온 친구, 연인, 가족들과 여유롭게 밥을 먹고,','카페에서 담소를 나누며 여유로운 시간을 보내요.']},
+ {c:PAL.g,f:'blue',t:'파란 빛 조각, 걷고',p:['ACC 주변에 여러 광장들이 있어요.','ACC 아시아문화광장과 5·18민주광장을 천천히 걸으며 주변 전경을 보아요.','ACC 하늘마당은 ACC 지붕 위에 있는 넓은 잔디언덕이에요.']},
+ {c:'#ffe7a3',f:'yellow',t:'다시 켜지는 곳',p:['보고 · 먹고 · 걷는 곳에서 빛 조각을 모으면 리온이 다시 켜져요.','함께 갈 곳을 골라 오늘의 코스를 만들어 줄래요?'],last:1}];
+function vStory(){const s=STORY[si];return [`<div class="story"><div class="sdots">${STORY.map((x,i)=>`<i class="${i<=si?'on':''}" style="${i<=si?'background:'+(i&&i<4?x.c:'var(--ink)'):''}"></i>`).join('')}</div>
+ <span class="pill" style="--c:${s.c};align-self:center"><img class="px" src="img/${s.f}.png" alt="" style="height:18px;margin:-3px 0">${si+1} / ${STORY.length}</span>
+ <h2 class="t" style="margin-top:8px">${s.t}</h2><div class="sp">${s.p.map(x=>`<p>${esc(x)}</p>`).join('')}</div>
+ ${s.last?'<button class="btn" data-go="how" style="margin-top:14px">코스 만들기</button>':''}</div>`,
+ s.last?`<button class="btn2" data-sprev>이전</button><span style="flex:1"></span>`:`<button class="btn2" data-${si?'sprev':'go="how"'}>${si?'이전':'건너뛰기'}</button><button class="btn" data-snext>다음</button>`]}
 function vHow(){return [`<span class="kick">코스 만들기</span><h2 class="t">어떻게 코스를 만들까요?</h2>
  <p class="lead">고른 곳은 보고 → 먹고 → 걷고 순서로 이어 드려요. 담은 색이 늘수록 리온이 밝아져요.</p>
  <div class="opts"><button class="card opt" data-opt="rec" style="--c:#fff1c2"><span class="ic">★</span><span><b>추천 코스</b><small>팀이 짠 짧은 코스 · 긴 코스 중에 골라요</small></span><span class="go">${ri?'⌃':'⌄'}</span></button>
@@ -539,10 +543,10 @@ after.course=()=>requestAnimationFrame(drawMap);
 
 /* 패널 안 클릭 */
 $('panel').addEventListener('click',e=>{const t=e.target.closest('button,[data-snext]');if(!t)return;const d=t.dataset;
- if(d.go==='story'){si=0;setView('story')}
+ if(d.go==='story'){si=0;goU(0);setView('story')}
  else if(d.go==='course'){toCourse()}
  else if(d.go==='how'){goU(0);setView('how')}
- else if('snext' in d&&view==='story'){if(si<STORY.length-1){si++;render()}}
+ 
  else if(d.opt==='rec'){ri=!ri;render()}
  else if(d.opt==='pick'){step=0;rcat='food';goU(1);setView('pick')}
  else if(d.opt==='rnd'){const one=a=>a[Math.floor(Math.random()*a.length)];mine=GO.map(k=>one(PL[k]));saveC();toCourse('랜덤으로 한 곳씩 뽑았어요')}
@@ -555,6 +559,7 @@ $('panel').addEventListener('click',e=>{const t=e.target.closest('button,[data-s
  else if('edit' in d){step=0;rcat='food';goU(1);setView('pick')}
  else if('new' in d){mine=[];saveC();goU(0);setView('how')}});
 $('pdock').addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;const d=t.dataset;
+ if(view==='story'&&('snext' in d||'sprev' in d)){si=Math.max(0,Math.min(STORY.length-1,si+('snext' in d?1:-1)));goU(si);setView('story',{force:1});return}
  if('next' in d){if(step<2){step++;goU(step+1);setView('pick',{force:1})}else toCourse()}
  else if('back' in d){if(step>0){step--;goU(step+1);setView('pick',{force:1})}else{goU(0);setView('how')}}
  else if(d.go==='how'){goU(0);setView('how')}});
