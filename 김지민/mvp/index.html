@@ -91,6 +91,7 @@
     .chat { position: fixed; right: 16px; bottom: 16px; z-index: 31; width: min(380px, calc(100vw - 32px)); max-height: min(640px, calc(100vh - 32px)); display: flex; flex-direction: column; border: 3px solid var(--line); background: var(--paper); box-shadow: 5px 5px var(--line); }
     .chat-close { margin-left: auto; min-width: 44px; padding: 0; background: transparent; color: var(--gold); border-color: var(--gold); font-size: 1.1rem; }
     .pick-bar { display: flex; align-items: center; gap: 10px; padding: 10px 15px; border-bottom: 2px dotted #c4b7cc; }
+    .pick-bar .pick-ai { flex: none; white-space: nowrap; }
     .pick-bar p { margin: 0; font-size: .8rem; color: var(--muted); line-height: 1.4; }
     .chat .chat-log { flex: 1; min-height: 120px; max-height: none; }
     .chat-head { display: flex; align-items: center; gap: 12px; padding: 10px 15px; background: var(--violet); color: var(--paper); border-bottom: 3px solid var(--line); }
@@ -129,6 +130,8 @@
       .choices { grid-template-columns: 1fr; gap: 6px; padding: 8px 10px 10px; }
       .choice { display: grid; grid-template-columns: auto minmax(0, 1fr); min-height: 48px; column-gap: 8px; }
       .choice input { grid-row: span 2; align-self: center; margin: 0; }
+      /* 휴대폰: 리온 창은 화면 아래에서 올라오는 판 */
+      .chat { right: 0; bottom: 0; width: 100%; max-height: 80vh; border-width: 3px 0 0; box-shadow: none; }
     }
   </style>
 </head>
@@ -276,7 +279,7 @@
       const ready = total === stages.length;
       build.disabled = !ready;
       // 리온이 골라줘: 3곳을 다 고르기 전에만 보인다 (장소를 아직 못 불러왔으면 숨김)
-      rionPick.hidden = complete || ready || stages.some(({places}) => places.length === 0);
+      rionPick.closest('.pick-bar').hidden = complete || ready || stages.some(({places}) => places.length === 0);
       count.textContent = total + ' / ' + stages.length;
       heading.textContent = complete ? '완성한 나의 코스' : '나의 코스';
       rion.src = complete ? rionComplete : rionIdle;
@@ -385,14 +388,21 @@
           if (input) input.checked = true;
         });
         update();
-        if (data.line) guide.textContent = data.line;
-        build.focus();
+        if (data.line) {
+          guide.textContent = data.line;
+          addMessage('model', data.line);
+        }
+        // 창을 닫고 '나의 코스' 칸으로 내려가 결과를 보여 준다
+        closeChat(false);
+        document.querySelector('.ticket').scrollIntoView({behavior: 'smooth', block: 'center'});
+        build.focus({preventScroll: true});
       } catch (error) {
         console.error(error);
         guide.textContent = '앗, 지금은 못 고르겠어요. 잠시 뒤에 다시 눌러 주세요.';
+        addMessage('error', '앗, 지금은 못 고르겠어요. 잠시 뒤에 다시 눌러 주세요.');
       } finally {
         rionPick.disabled = false;
-        rionPick.textContent = '리온이 골라줘';
+        rionPick.textContent = '그냥 골라줘';
       }
     });
 
@@ -404,6 +414,29 @@
     const chips = document.querySelector('#chips');
     document.querySelector('#chat-avatar').src = rionIdle;
     const chatHistory = [];
+
+    // 리온 버튼 ↔ 리온 창 열고 닫기
+    const fab = document.querySelector('#rion-fab');
+    const chatBox = document.querySelector('#rion-chat');
+    document.querySelector('#fab-avatar').src = rionIdle;
+    function openChat() {
+      chatBox.hidden = false;
+      fab.hidden = true;
+      fab.setAttribute('aria-expanded', 'true');
+      chatLog.scrollTop = chatLog.scrollHeight;
+      (rionPick.closest('.pick-bar').hidden ? chatInput : rionPick).focus();
+    }
+    function closeChat(returnFocus = true) {
+      chatBox.hidden = true;
+      fab.hidden = false;
+      fab.setAttribute('aria-expanded', 'false');
+      if (returnFocus) fab.focus();
+    }
+    fab.addEventListener('click', openChat);
+    document.querySelector('#chat-close').addEventListener('click', () => closeChat());
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && !chatBox.hidden) closeChat();
+    });
 
     function addMessage(role, text, course) {
       const li = document.createElement('li');
@@ -445,7 +478,8 @@
         if (input) input.checked = true;
       });
       update();
-      document.querySelector('#course-builder').scrollIntoView({behavior: 'smooth'});
+      closeChat(false);
+      document.querySelector('.ticket').scrollIntoView({behavior: 'smooth', block: 'center'});
       build.focus({preventScroll: true});
     }
 
