@@ -35,6 +35,23 @@ img.photo{image-rendering:auto}
 .rion.l3{filter:drop-shadow(0 0 22px rgba(255,214,90,.95))}
 .say{position:relative;background:#fff;color:var(--ink);border:var(--line);border-radius:8px;padding:8px 11px;font-size:14px;line-height:1.4;word-break:keep-all}
 
+/* 장면 일러스트 (원본 사이트 캔버스에서 뽑음) */
+.scene{position:relative;aspect-ratio:3/2;background:var(--sbg) center bottom/cover no-repeat;image-rendering:pixelated;overflow:hidden;border-bottom:var(--line);color:var(--ink)}
+.scene.dark{color:#fff}
+.scene>.rion{position:absolute;left:50%;bottom:20%;width:22%;aspect-ratio:270/360;transform:translateX(-50%);background:no-repeat 0 0/100% 100%;image-rendering:pixelated}
+.scene>.rion.jump{width:calc(22% * 334 / 270);aspect-ratio:334/410}
+.scene>.say{position:absolute;right:10px;top:38%;max-width:42%;font-size:13px}
+.scene>.say:before{content:"";position:absolute;left:-9px;bottom:10px;border:6px solid transparent;border-right-color:var(--ink);border-left:0}
+.scene .top{position:absolute;left:16px;right:16px;top:14px}
+.scene .top h2{font-size:21px;line-height:1.3;word-break:keep-all;text-shadow:0 1px 0 rgba(255,255,255,.5)}
+.scene.dark .top h2{text-shadow:0 2px 0 rgba(0,0,0,.4)}
+.scene .top .pcs{margin-top:8px}
+.scene .pcs span{background:rgba(255,255,255,.75);border-color:var(--ink);color:#6b6456}
+.scene.dark .pcs span{background:rgba(13,16,38,.6);border-color:#8a90bb;color:#b9c0e8}
+.scene .pcs span.on{background:var(--c);border-color:var(--ink);color:var(--ink)}
+#story .scene{width:calc(100% + 48px);margin:0 -24px;border:0;background-position:center}
+#story .scene>.rion{bottom:13%;width:26%}
+
 /* 1. 첫 화면 */
 #intro{align-items:center;justify-content:center;text-align:center;padding:32px 24px calc(40px + env(safe-area-inset-bottom))}
 #intro .kind{font-size:13px;color:#b9c0e8}
@@ -58,7 +75,8 @@ img.photo{image-rendering:auto}
 #story .next{font-size:13px;color:#9aa2d6;text-align:center}
 
 /* 공통 머리 (리온 상태) */
-.hd{background:var(--night);color:#fff;padding:14px 16px 16px;border-bottom:var(--line);position:sticky;top:0;z-index:5}
+.hd{background:var(--night);color:#fff;padding:14px 16px 16px;border-bottom:var(--line)}
+#pick .hd{position:sticky;top:0;z-index:5}
 .hd .row{display:flex;align-items:center;gap:12px}
 .hd .rion{width:58px}
 .hd .say{flex:1;font-size:13.5px}
@@ -94,6 +112,7 @@ p.lead{font-size:14px;color:var(--mute);line-height:1.5;margin-bottom:16px;word-
 .stepbar i{flex:1;height:6px;background:#e4dccb;border-radius:3px}
 .stepbar i.on{background:var(--c)}
 .seg{display:flex;gap:6px;margin-bottom:12px}
+.seg[hidden]{display:none}
 .seg button{flex:1;padding:8px;border:2px solid var(--ink);border-radius:6px;font-size:14px;background:#fff}
 .seg button.on{background:var(--ink);color:#fff}
 .plist{display:flex;flex-direction:column;gap:10px}
@@ -219,7 +238,7 @@ p.lead{font-size:14px;color:var(--mute);line-height:1.5;margin-bottom:16px;word-
   <p class="sub">함께 갈 곳을 골라, 우리만의 하루 코스를 만들어요</p>
   <img class="rion l0" src="img/white-idle.png" alt="빛을 잃은 전구 리온">
   <button class="big px" id="start">시작하기</button>
-  <p class="meta">보고 · 먹고 · 걷고 18곳 중에서 골라요<br>기획전은 오후 6시에 닫아요 (ACC 마감 기준)</p>
+  <p class="meta">보고 · 먹고 · 걷고 20곳 중에서 골라요<br>기획전은 오후 6시에 닫아요 (ACC 마감 기준)</p>
 </section>
 
 <!-- 2. 이야기 -->
@@ -246,10 +265,9 @@ p.lead{font-size:14px;color:var(--mute);line-height:1.5;margin-bottom:16px;word-
 
 <!-- 4. 나만의 코스: 한 화면에 한 색 -->
 <section class="screen" id="pick">
-  <div class="hd" data-hd></div>
+  <div id="pscene"></div>
   <div class="pad" style="padding-bottom:16px">
     <div class="stepbar" id="stepbar"></div>
-    <h2 class="t" id="ptitle"></h2>
     <p class="lead" id="plead"></p>
     <div class="seg" id="rseg" hidden><button data-cat="food" class="on">음식점 6</button><button data-cat="cafe">카페 8</button></div>
     <div class="plist" id="plist"></div>
@@ -263,9 +281,8 @@ p.lead{font-size:14px;color:var(--mute);line-height:1.5;margin-bottom:16px;word-
 
 <!-- 5. 내 코스 (메인) -->
 <section class="screen" id="course">
-  <div class="hd" data-hd></div>
+  <div id="cscene"></div>
   <div class="pad">
-    <h2 class="t">우리의 하루 코스</h2>
     <p class="lead" id="clead"></p>
     <div class="map" id="map"><div class="bg" id="mapbg"></div><svg id="mapsvg"></svg><span class="cp">© OpenStreetMap</span></div>
     <div class="eta" id="eta"></div>
@@ -421,18 +438,48 @@ function drawHd(){const l=lv(),have=GO.filter(k=>mine.some(p=>p.k===k));
  <div class="pcs">${GO.map(k=>`<span class="${have.includes(k)?'on':''}" style="--c:${GK[k].c}">${GK[k].t} 조각</span>`).join('')}</div>`;
  document.querySelectorAll('[data-hd]').forEach(e=>e.innerHTML=html)}
 
+const LVN=['꺼진','켜진','더 밝은','가장 밝은'];
+function sceneHTML(bg,top,{dark=false,say=true,l=lv()}={}){const have=GO.filter(k=>mine.some(p=>p.k===k));
+ return `<div class="scene${dark?' dark':''}" style="--sbg:url(img/scene/${bg}.png)"><div class="top">${top}</div>
+ <div class="rion l${l}" data-c="${l?'yellow':'white'}" role="img" aria-label="${LVN[l]} 리온" style="background-image:url(img/${l?'yellow':'white'}-idle.png)"></div>${say?`<p class="say">${SAY[l]}</p>`:''}</div>`}
+const pcsHTML=()=>{const have=GO.filter(k=>mine.some(p=>p.k===k));return `<div class="pcs">${GO.map(k=>`<span class="${have.includes(k)?'on':''}" style="--c:${GK[k].c}">${GK[k].t} 조각</span>`).join('')}</div>`};
+
+/* ===== 걷는 리온 + 도는 행성 (원본 캔버스에서 뽑은 장면 사이 17칸, 원본 걷기 그림) ===== */
+const preload=src=>{const i=new Image();i.src=src;return i};
+const SHEET={};['white-walk','yellow-walk','white-back','yellow-back','yellow-jump'].forEach(n=>SHEET[n]=preload(`img/${n}.png`));
+[0,1,2,3].forEach(i=>preload(`img/scene/walk${i}.png`));
+const CALM=matchMedia('(prefers-reduced-motion:reduce)').matches;
+let animTok=0;
+function sprite(r,name,fw){const sh=SHEET[name],N=Math.max(1,Math.round((sh.naturalWidth||fw)/fw));r.style.backgroundImage=`url(img/${name}.png)`;r.style.backgroundSize=`${N*100}% 100%`;return N}
+const idle=r=>{r.classList.remove('jump');r.style.backgroundImage=`url(img/${r.dataset.c}-idle.png)`;r.style.backgroundSize='';r.style.backgroundPosition=''};
+// seg: 0 밤→보고, 1 보고→먹고, 2 먹고→걷고, 3 걷고→마지막. dir 1 = 앞으로 걷기, -1 = 뒤돌아 걷기
+function walkScene(el,seg,dir,after){if(!el)return;const r=el.querySelector('.rion');if(CALM||!r){after&&after();return}
+ const tok=++animTok,W=el.clientWidth,H=el.clientHeight,h=W*200/240,FRM=17,dur=1300,t0=performance.now();
+ const N=sprite(r,`${r.dataset.c}-${dir>0?'walk':'back'}`,270);
+ el.style.backgroundImage=`url(img/scene/walk${seg}.png)`;el.style.backgroundSize=`${W}px ${h*FRM}px`;
+ const tick=now=>{if(tok!==animTok||!el.isConnected)return;const p=Math.min(1,(now-t0)/dur),i=Math.round((dir>0?p:1-p)*(FRM-1)),f=Math.floor((now-t0)/1000*30)%N;
+  el.style.backgroundPosition=`0 ${-(i*h+(h-H))}px`;r.style.backgroundPosition=`${N>1?f/(N-1)*100:0}% 0`;
+  if(p<1)return requestAnimationFrame(tick);
+  el.style.backgroundImage=el.style.backgroundSize=el.style.backgroundPosition='';idle(r);after&&after()};
+ requestAnimationFrame(tick)}
+function jumpOnce(el){const r=el&&el.querySelector('.rion');if(CALM||!r||r.dataset.c!=='yellow')return;
+ const tok=++animTok,t0=performance.now();r.classList.add('jump');const N=sprite(r,'yellow-jump',334),dur=N/30*1000;
+ const tick=now=>{if(tok!==animTok||!r.isConnected)return;const t=now-t0,f=Math.min(N-1,Math.floor(t/1000*30));r.style.backgroundPosition=`${f/(N-1)*100}% 0`;if(t<dur)requestAnimationFrame(tick);else idle(r)};
+ requestAnimationFrame(tick)}
+const sceneEl=id=>$(id).querySelector('.scene');
+
 /* ===== 화면 전환 ===== */
 const show=id=>{document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on',s.id===id));drawHd();scrollTo(0,0)};
 
 /* ===== 이야기 (3장) ===== */
 const STORY=[
- {pic:['white-idle'],t:'전구 리온은 바쁘게 살다가<br>빛을 잃었어요.'},
+ {scene:'start',t:'전구 리온은 바쁘게 살다가<br>빛을 잃었어요.'},
  {pic:['red','green','blue'],t:'<b>보고 · 먹고 · 걷는</b> 곳에<br>빛 조각이 숨어 있대요.'},
- {pic:['white-idle'],t:'함께 갈 곳을 골라<br><b>오늘의 코스</b>를 만들어 줄래요?',last:true}];
+ {scene:'start',t:'함께 갈 곳을 골라<br><b>오늘의 코스</b>를 만들어 줄래요?',last:true}];
 let si=0;
 function drawStory(){const s=STORY[si];
  $('sdots').innerHTML=STORY.map((_,i)=>`<i class="${i<=si?'on':''}"></i>`).join('');
- $('sstage').innerHTML=`<div class="pic${s.pic.length>1?' three':''}">${s.pic.map(p=>`<img src="img/${p}.png" alt="">`).join('')}</div><p class="line">${s.t}</p>${s.last?'<button class="big px" id="mk" style="max-width:320px">코스 만들기</button>':''}`;
+ $('sstage').innerHTML=`${s.scene?sceneHTML(s.scene,'',{dark:true,say:false,l:0}):`<div class="pic three">${s.pic.map(p=>`<img src="img/${p}.png" alt="">`).join('')}</div>`}<p class="line">${s.t}</p>${s.last?'<button class="big px" id="mk" style="max-width:320px">코스 만들기</button>':''}`;
  $('snext').style.visibility=s.last?'hidden':'visible';
  if(s.last)$('mk').onclick=e=>{e.stopPropagation();toHow()}}
 $('story').addEventListener('click',e=>{if(e.target.closest('#skip,#mk'))return;if(si<STORY.length-1){si++;drawStory()}});
@@ -447,7 +494,7 @@ $('recs').innerHTML=REC.map((r,i)=>{const a=r.ids.map(x=>PID[x]),e=eta(a);
  <div class="chips">${a.map(p=>`<span class="chip" style="--c:${GK[p.k].c}">${esc(p.name)}</span>`).join('<em>→</em>')}</div>
  <button class="use px" data-rec="${i}">이 코스로 갈게요</button></div>`}).join('');
 $('recs').onclick=e=>{const b=e.target.closest('[data-rec]');if(!b)return;mine=REC[+b.dataset.rec].ids.map(x=>PID[x]);saveC();toCourse()};
-$('optPick').onclick=()=>{step=0;rcat='food';drawPick();show('pick')};
+$('optPick').onclick=()=>{step=0;rcat='food';drawPick();show('pick');walkScene(sceneEl('pscene'),0,1)};
 $('optRnd').onclick=()=>{const one=a=>a[Math.floor(Math.random()*a.length)];mine=GO.map(k=>one(PL[k]));saveC();toCourse('랜덤으로 한 곳씩 뽑았어요. 마음에 안 들면 ‘코스 바꾸기’로 고칠 수 있어요.')};
 
 /* ===== 나만의 코스: 보고 → 먹고 → 걷고 ===== */
@@ -455,7 +502,7 @@ let step=0,rcat='food';
 const thumb=p=>MORE[p.id]?`<img class="photo" src="img/place/${MORE[p.id].ph[0]}.webp" alt="" loading="lazy">`:`<img class="bulb" src="img/${GK[p.k].face}.png" alt="">`;
 function drawPick(){const k=GO[step],g=GK[k];
  $('stepbar').innerHTML=GO.map((x,i)=>`<i class="${i<=step?'on':''}" style="--c:${GK[x].c}"></i>`).join('');
- $('ptitle').innerHTML=`<span class="tag" style="--c:${g.c}">${step+1}/3 ${g.t}</span> 어디서 ${g.t==='보고'?'볼까요':g.t==='먹고'?'먹을까요':'걸을까요'}?`;
+ $('pscene').innerHTML=sceneHTML(['see','eat','walk'][step],`<span class="tag" style="--c:${g.c}">${step+1}/3 ${g.t}</span><h2>어디서 ${g.t==='보고'?'볼까요':g.t==='먹고'?'먹을까요':'걸을까요'}?</h2>`);
  $('plead').textContent=k==='r'?'동명동 음식점과 카페예요. 일행 입맛에 맞는 곳을 골라요.':k==='b'?'ACC 주변 전시관이에요. 자세히를 누르면 쉬운 설명을 미리 볼 수 있어요.':'ACC 주변 광장과 잔디언덕이에요. 지치면 쉬어 가요.';
  $('rseg').hidden=k!=='r';
  $('rseg').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.cat===rcat));
@@ -475,12 +522,14 @@ function toggle(p){const i=mine.indexOf(p);
 $('plist').onclick=e=>{const a=e.target.closest('[data-add]'),m=e.target.closest('[data-more]');
  if(a){toggle(PID[a.dataset.add]);drawPick()}else if(m)openPlace(m.dataset.more)};
 $('rseg').onclick=e=>{const b=e.target.closest('button');if(b){rcat=b.dataset.cat;drawPick()}};
-$('pnext').onclick=()=>{if(step<2){step++;drawPick();scrollTo(0,0)}else toCourse()};
-$('pback').onclick=()=>{if(step>0){step--;drawPick();scrollTo(0,0)}else toHow()};
+$('pnext').onclick=()=>{if(step<2){step++;drawPick();scrollTo(0,0);walkScene(sceneEl('pscene'),step,1)}else{toCourse();walkScene(sceneEl('cscene'),3,1,()=>{if(lv()===3)jumpOnce(sceneEl('cscene'))})}};
+$('pback').onclick=()=>{if(step>0){step--;drawPick();scrollTo(0,0);walkScene(sceneEl('pscene'),step+1,-1)}else toHow()};
+$('cscene').onclick=e=>{if(e.target.closest('.rion'))jumpOnce(sceneEl('cscene'))};
 
 /* ===== 내 코스 ===== */
 function toCourse(msg){if(!mine.length)return toHow();drawCourse(msg);show('course');requestAnimationFrame(drawMap)}
 function drawCourse(msg){const a=sortP(mine);
+ $('cscene').innerHTML=sceneHTML('end',`<h2>우리의 하루 코스</h2>`,{dark:true});
  $('clead').textContent=msg||`${a.length}곳을 보고 → 먹고 → 걷고 순서로 이었어요.`;
  if(a.length>=2){const e=eta(a);$('eta').innerHTML=`<b>걸어서 약 ${e.min}분</b><span>${e.km}km · 어림 시간이에요</span>`;$('rn').href=nRoute(a);$('rk').href=kRoute(a);$('routeLinks').style.display=''}
  else{$('eta').innerHTML='<span>두 곳 이상 담으면 전체 길찾기를 열 수 있어요.</span>';$('routeLinks').style.display='none'}
@@ -492,7 +541,7 @@ function drawCourse(msg){const a=sortP(mine);
  $('foot').innerHTML=`<b>출처</b><br>장소 · 설명 · 굿즈 사진: 다시 켜지는 하루 팀 사이트 relight-day.vercel.app (2026-12-16 확인)<br>기획 기준: 팀 레포 spec/spec.md · mvp/mvp.md · brand/persona.md (2026-12-16 확인)<br>장소 사진은 각 장소 설명 아래에 출처를 적었어요.<br>위치는 도장 찍을 때만 확인하고 저장하거나 보내지 않아요. 도장은 이 휴대폰에만 남아요.`}
 $('stops').onclick=e=>{const o=e.target.closest('[data-open]'),s=e.target.closest('[data-stamp]');
  if(o)openPlace(o.dataset.open);else if(s)stampHere(s.dataset.stamp)};
-$('editCourse').onclick=()=>{step=0;rcat='food';drawPick();show('pick')};
+$('editCourse').onclick=()=>{step=0;rcat='food';drawPick();show('pick');walkScene(sceneEl('pscene'),0,1)};
 $('newCourse').onclick=()=>{mine=[];saveC();toHow()};
 $('openCard').onclick=openCard;
 
