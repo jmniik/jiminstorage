@@ -24,17 +24,16 @@ img.px,canvas{image-rendering:pixelated}
 #app:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,240,250,.10) 60%,rgba(230,235,255,.18))}
 
 /* 맨 위 퀘스트 바 */
-#quest{position:absolute;left:0;right:0;top:0;z-index:6;padding:calc(10px + env(safe-area-inset-top)) 14px 0;display:flex;align-items:center;gap:10px}
-.qtrack{position:relative;flex:1;height:40px;border-radius:999px;background:rgba(255,255,255,.28);border:1px solid rgba(255,255,255,.55);backdrop-filter:blur(14px) saturate(1.4);-webkit-backdrop-filter:blur(14px) saturate(1.4);box-shadow:inset 0 1px 2px rgba(0,0,0,.08)}
-.qfill{position:absolute;left:4px;top:4px;bottom:4px;border-radius:999px;background:linear-gradient(90deg,rgba(255,214,107,.35),rgba(255,214,107,.75));transition:width .5s cubic-bezier(.3,1.3,.5,1)}
-.qtick{position:absolute;top:50%;width:9px;height:9px;margin:-4.5px 0 0 -4.5px;border-radius:50%;background:rgba(255,255,255,.55);border:1.5px solid rgba(255,255,255,.9)}
-.qtick.on{background:var(--c);border-color:#fff;box-shadow:0 0 8px var(--c)}
-.qgoal{position:absolute;right:6px;top:50%;transform:translateY(-50%);font-size:15px;filter:grayscale(1) opacity(.6)}
-.qgoal.on{filter:none}
-.qknob{position:absolute;top:3px;height:34px;width:46px;border-radius:999px;background:var(--glass2);border:1px solid #fff;box-shadow:0 4px 14px rgba(40,44,90,.25);display:grid;place-items:center;overflow:visible;transform-origin:left center}
-.qknob img{height:40px;margin-top:-10px;pointer-events:none}
-.qtxt{font-size:13px;color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.35);white-space:nowrap;min-width:38px;text-align:right}
-.qtxt b{font-size:16px}
+#quest{position:absolute;left:0;right:0;top:0;z-index:6;padding:calc(12px + env(safe-area-inset-top)) 16px 0;display:flex;justify-content:center}
+.qtrack{position:relative;width:min(100%,340px);height:40px;border-radius:999px;background:rgba(255,255,255,.26);border:1px solid rgba(255,255,255,.55);backdrop-filter:blur(14px) saturate(1.4);-webkit-backdrop-filter:blur(14px) saturate(1.4);box-shadow:inset 0 1px 2px rgba(0,0,0,.08)}
+.qfill{position:absolute;left:4px;top:4px;bottom:4px;border-radius:999px;background:linear-gradient(90deg,rgba(255,255,255,.08),rgba(255,255,255,.32));transition:width .6s cubic-bezier(.3,1.2,.5,1)}
+.qtick{position:absolute;top:50%;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:var(--c);opacity:.4;transition:opacity .5s,box-shadow .5s,transform .4s}
+.qtick.on{opacity:1}
+.qtick.pop{transform:scale(1.35)}
+.qgoal{position:absolute;top:50%;width:22px;height:auto;margin:-14px 0 0 -11px;opacity:.4;filter:grayscale(1)}
+.qgoal.on{opacity:1;filter:drop-shadow(0 0 4px rgba(255,214,107,.7))}
+.qknob{position:absolute;bottom:6px;width:34px;margin-left:-17px;pointer-events:none;filter:drop-shadow(0 3px 4px rgba(20,20,60,.35))}
+.qknob img{display:block;width:100%}
 
 /* 아래에서 올라오는 반투명 패널 */
 #panel{position:absolute;left:8px;right:8px;bottom:8px;z-index:5;height:var(--ph,52dvh);max-height:calc(100dvh - 80px);background:var(--glass);backdrop-filter:blur(26px) saturate(1.5);-webkit-backdrop-filter:blur(26px) saturate(1.5);border:1px solid var(--edge);border-radius:34px;box-shadow:var(--shadow);display:flex;flex-direction:column;overflow:hidden;transition:height .45s cubic-bezier(.3,1.2,.5,1),transform .5s cubic-bezier(.25,1.25,.45,1)}
@@ -65,6 +64,8 @@ p.lead{font-size:14.5px;color:var(--mute);line-height:1.55;word-break:keep-all;m
 .intro{text-align:center;padding-top:6px}
 .intro .kick{display:block;word-break:keep-all}
 .intro .sub{font-size:15px;color:var(--mute);margin-bottom:18px;word-break:keep-all}
+.steps{list-style:none;text-align:left;display:flex;flex-direction:column;gap:6px;margin:0 0 16px;padding:12px 14px;border-radius:20px;background:rgba(255,255,255,.6);font-size:14px}
+.steps i{font-style:normal;display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--y);font-size:12px;font-weight:900;margin-right:8px}
 .intro .meta{font-size:12.5px;color:var(--mute);margin-top:14px;line-height:1.6}
 .story{text-align:center;padding-top:4px;cursor:pointer;min-height:100%;display:flex;flex-direction:column}
 .sdots{display:flex;justify-content:center;gap:6px;margin:4px 0 14px}.sdots i{width:7px;height:7px;border-radius:50%;background:rgba(42,44,69,.18)}.sdots i.on{background:var(--ink)}
@@ -204,10 +205,9 @@ p.lead{font-size:14.5px;color:var(--mute);line-height:1.55;word-break:keep-all;m
     <button class="qtrack" id="qtrack" aria-label="도장 카드 열기">
       <span class="qfill" id="qfill"></span>
       <span id="qticks"></span>
-      <span class="qgoal" id="qgoal">💡</span>
+      <img class="qgoal px" id="qgoal" src="img/yellow.png" alt="">
       <span class="qknob" id="qknob"><img class="px" id="qimg" src="img/white-idle.png" alt=""></span>
     </button>
-    <span class="qtxt" id="qtxt"></span>
   </header>
 
   <main id="panel" class="in" aria-live="polite">
@@ -373,26 +373,28 @@ const BOOTH=(c,ic)=>spr(34,24,(x,w)=>{x.fillStyle='#fff3d8';x.fillRect(2,8,30,16
 const PLAZA=()=>spr(40,22,(x,w)=>{x.fillStyle='#cfc6b4';x.fillRect(0,14,w,8);for(let i=0;i<w;i+=4){x.fillStyle='#b8ae9a';x.fillRect(i,16+(i/4%2),2,1)}x.fillStyle='#8a8a96';x.fillRect(26,0,4,15);x.fillStyle='#fff3c4';x.fillRect(26,2,4,4);x.fillStyle='#3a3a48';x.fillRect(27,3,2,1);x.fillStyle='#7ab8e0';x.fillRect(4,11,14,3);x.fillStyle='#bfe6ff';x.fillRect(10,5,2,6);x.fillRect(7,8,1,3);x.fillRect(14,8,1,3)});
 const SQUARE=()=>spr(44,14,(x,w)=>{x.fillStyle='#d8d0bc';x.fillRect(0,8,w,6);for(let i=0;i<w;i+=3){x.fillStyle=hash(i,2)<.5?'#c4bba6':'#e6dfcc';x.fillRect(i,9+(i%2),2,1)}x.fillStyle='#4f7f96';x.fillRect(1,0,13,8);x.fillRect(30,0,13,8);for(let y=1;y<8;y+=2)for(let i=2;i<14;i+=2){x.fillStyle='#9fd0e6';x.fillRect(i,y,1,1);x.fillRect(i+29,y,1,1)}});
 const SP={char:HOUSE(),course:SIGN(),b1:ACC(),b3:GUDO(),b2:JEONIL(),rfood:shop(28,20,[190,150,110],'#d94a4a',5),rcafe:shop(24,22,[150,120,95],'#f0a830',9),g1:MADANG(),g2:PLAZA(),g3:SQUARE(),guest:BOOTH('#3aa5ff',1),shop:BOOTH('#f0a830',0)};
-/* 작은 지구: 장면 5개를 한 바퀴(72°씩)에 빙 둘러 세움. 리온은 꼭대기에 서 있고, 다음을 누르면 행성이 돌아감 */
-const SEG=72;
-const LM=[[{k:'char',a:-20},{k:'course',a:22}],
- [{k:'b1',a:-17},{k:'b3',a:-31},{k:'b2',a:20}],
- [{k:'rfood',a:-18},{k:'rcafe',a:21}],
- [{k:'g1',a:-19},{k:'g2',a:-33},{k:'g3',a:22}],
- [{k:'guest',a:-19},{k:'shop',a:20}]];
+/* 작은 지구: 원본처럼 땅이 앞(아래)에서 뒤(지평선)로 굴러감. 리온은 행성 꼭대기 조금 앞쪽에 서서 앞으로 걸어 나옴.
+   장면마다 STEP°씩 떨어져 있고, 지금 장면 건물만 보임 (지나간 건물은 꺼지고 새 건물이 솟음) */
+const STEP=60;
+const LM=[[{k:'char',ph:13,lam:-24},{k:'course',ph:14,lam:22}],
+ [{k:'b1',ph:6,lam:-20},{k:'b3',ph:16,lam:-38},{k:'b2',ph:12,lam:24}],
+ [{k:'rfood',ph:6,lam:-21},{k:'rcafe',ph:13,lam:23}],
+ [{k:'g1',ph:6,lam:-22},{k:'g2',ph:16,lam:-40},{k:'g3',ph:13,lam:24}],
+ [{k:'guest',ph:13,lam:-23},{k:'shop',ph:13,lam:23}]];
 const SCOL=['white','red','green','blue','white'];
 const WORLD=[],DECO=[];
 (function(){const warm=[[110,80,140],[150,90,110],[80,110,150],[170,110,90],[90,130,130]];
- LM.forEach((L,i)=>{const c=i*SEG;
-  for(let a=-34;a<=34;a+=4.5){const r=hash(i*7+3,a*13|0),seed=(r*1e6)|0;
-   if(Math.abs(a)<10||L.some(m=>Math.abs(m.a-a)<7))continue;
-   let s;if(i===0||i===4){const v=i?95+r*40:60+r*35;s=tower(6+(r*6|0),10+(hash(a|0,i)*20|0),i?[v+30,v,v-10]:[v,v,v+5],i?.4:.12,i?'#ffe08a':rgb([v*1.4,v*1.4,v*1.45]),seed)}
-   else if(i===2)s=shop(9+(r*4|0),12+(hash(a|0,i)*8|0),warm[seed%5],['#e84a4a','#f08a2a','#d94a7a'][seed%3],seed);
+ LM.forEach((L,i)=>{const c=i*STEP;
+  for(let a=-28;a<=-2;a+=8)for(const side of[-1,1])for(let n=0;n<2;n++){
+   const r=hash(i*7+n*3+side,a*13),seed=(r*1e6)|0,lam=side*(n?34+r*18:17+r*9);if(n&&hash(a,i+side)<.5)continue;
+   if(L.some(m=>Math.abs(m.lam-lam)<12&&Math.abs(-a-m.ph)<9))continue;
+   let s;if(i===0||i===4){const v=i?95+r*40:60+r*35;s=tower(6+(r*7|0),12+(hash(a,i+n)*22|0),i?[v+30,v,v-10]:[v,v,v+5],i?.4:.12,i?'#ffe08a':rgb([v*1.4,v*1.4,v*1.45]),seed)}
+   else if(i===2)s=shop(9+(r*5|0),13+(hash(a,i)*8|0),warm[seed%5],['#e84a4a','#f08a2a','#d94a7a'][seed%3],seed);
    else if(i===3&&r<.5)s=spr(7,10+(r*10|0),(x,w,h)=>{x.fillStyle='#6b4a2e';x.fillRect(3,h-4,1,4);x.fillStyle='#3f9a44';x.fillRect(0,0,w,h-4);x.fillStyle='#6fcc5a';x.fillRect(1,1,3,2)});
-   else s=tower(6+(r*6|0),10+(hash(a|0,i)*(i===3?10:20)|0),warm[seed%5],.55,'#ffe08a',seed);
-   WORLD.push({th:c+a,s,back:1})}
-  L.forEach(m=>WORLD.push({th:c+m.a,s:SP[m.k],big:1}))});
- for(let i=0;i<90;i++)DECO.push({th:hash(i,9)*360,r:.15+hash(9,i)*.8,c:hash(i,i)})})();
+   else s=tower(6+(r*7|0),11+(hash(a,i+n)*(i===3?11:21)|0),warm[seed%5],.55,'#ffe08a',seed);
+   WORLD.push({th:c-a-(hash(seed,1)-.5)*3,lam,s,sc:i})}
+  L.forEach(m=>WORLD.push({th:c+m.ph,lam:m.lam,s:SP[m.k],big:1,sc:i}))});
+ for(let i=0;i<260;i++)DECO.push({th:hash(i,9)*360,lam:(hash(9,i)-.5)*170,c:hash(i,i)})})();
 const FR={w:270,h:360,foot:350,body:347,fps:30},JFR={w:334,h:410,foot:400};
 const img=src=>{const i=new Image();i.src=src;return i};
 const SPR={},BSPR={},IDLE={},JUMP=img('img/yellow-jump.png');
@@ -407,52 +409,49 @@ addEventListener('resize',resize);resize();
 if(window.ResizeObserver)new ResizeObserver(()=>{if(cv.clientWidth!==W||cv.clientHeight!==H)resize()}).observe(cv);
 
 let U=0,tw=null,goBack=false;
-function goU(to){if(Math.abs(to-U)<.001)return;goBack=to<U;const from=U,dur=CALM?1:Math.min(3000,1100+Math.abs(to-from)*500);tw={from,to,t0:performance.now(),dur}}
+function goU(to){if(Math.abs(to-U)<.001)return;goBack=to<U;const from=U,dur=CALM?1:Math.min(3000,1200+Math.abs(to-from)*500);tw={from,to,t0:performance.now(),dur}}
 function walker(n,cx,by,dh,walk,jump){
  const T=performance.now()/1000*FR.fps,im=jump?JUMP:walk?(goBack&&BSPR[n].naturalWidth?BSPR[n]:SPR[n]):IDLE[n],G=jump?JFR:FR;if(!im||!im.complete||!im.naturalWidth)return;
  const N=Math.max(1,Math.round(im.naturalWidth/G.w)),f=Math.floor(T)%N,k=dh/FR.body;
  ctx.imageSmoothingEnabled=false;ctx.drawImage(im,f*G.w,0,G.w,G.h,Math.round((cx-G.w*k/2)*dpr),Math.round((by-G.foot*k)*dpr),Math.round(G.w*k*dpr),Math.round(G.h*k*dpr))}
 let zoom=1;
 function frame(now){requestAnimationFrame(frame);
- let moving=false,prog=0;
- if(tw){const k=Math.min(1,(now-tw.t0)/tw.dur),e=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;U=tw.from+(tw.to-tw.from)*e;prog=k;moving=k<1;if(!moving){U=tw.to;tw=null}}
- const u=U,rot=SEG*u,l=lv(),D=Math.PI/180;
- // 걸을 때는 살짝 멀어졌다가(행성 전체가 보이게), 멈추면 다시 가까이 — 참고 영상의 카메라처럼
- zoom+=((moving?.88:1)-zoom)*.08;
+ let moving=false;
+ if(tw){const k=Math.min(1,(now-tw.t0)/tw.dur),e=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;U=tw.from+(tw.to-tw.from)*e;moving=k<1;if(!moving){U=tw.to;tw=null}}
+ const u=U,rot=STEP*u,l=lv(),D=Math.PI/180;
+ zoom+=((moving?.9:1)-zoom)*.08;
  const n=1-sm(.55,.95,u),ss=sm(3.5,3.95,u),dawn=Math.max(0,1-Math.abs(u-.75)/.25);
  g.imageSmoothingEnabled=false;
  const top=mix(mix(SKY.day[0],SKY.night[0],n),SKY.sunset[0],ss),bot=mix(mix(mix(SKY.day[1],SKY.night[1],n),SKY.sunset[1],ss),[255,190,170],dawn*.5);
  for(let y=0;y<bh;y+=2){g.fillStyle=rgb(mix(top,bot,Math.min(1,y/(bh*.7))));g.fillRect(0,y,bw,2)}
  if(n>0){g.globalAlpha=n;g.fillStyle='#fff';STARS.forEach(([x,y,b])=>{if(b>.7||Math.sin(now/400+x)>-.3)g.fillRect(x,y,1,1)});g.globalAlpha=1}
  {const pt=$('panel').getBoundingClientRect(),top0=62,bot0=$('panel').classList.contains('in')?H*.62:pt.top-14,room=Math.max(120,bot0-top0),
-  wantR=Math.min(bw*.25,room/PX/(2+.78+.15)),wantY=(top0+room-(wantR*PX)-6)/PX;
+  wantR=Math.min(bw*.25,room/PX/(2+.7+.1)),wantY=(top0+room-(wantR*PX)-6)/PX;
   PR+=(wantR-PR)*.12;PCY+=(wantY-PCY)*.12}
- const R=Math.round(PR*zoom),CY=Math.round(PCY+(1-zoom)*PR*.6);
- // 뒤쪽 빛 (담은 색 가짓수만큼 노랗게, 친구 장면에선 친구 색)
+ const R=PR*zoom,CY=PCY+(1-zoom)*PR*.5;
  const FG={red:[255,110,110],green:[120,240,120],blue:[110,180,255]},wsc=LM.map((_,i)=>Math.max(0,1-Math.abs(u-i)*1.6)),fw=wsc[1]+wsc[2]+wsc[3];
  const fc=fw>.01?[0,1,2].map(k=>[1,2,3].reduce((a,i)=>a+FG[SCOL[i]][k]*wsc[i],0)/fw):[255,215,120];
  const glow=fw>.5?fc:[255,215,120],gi=([.25,.55,.8,1][l]*(wsc[0]+wsc[4])+.7*fw)*(1+.05*Math.sin(now/500));
- {const hg=g.createRadialGradient(PCX,CY-R,2,PCX,CY-R*.6,R*2.1);hg.addColorStop(0,`rgba(${glow},${.55*gi})`);hg.addColorStop(1,`rgba(${glow},0)`);g.fillStyle=hg;g.fillRect(0,0,bw,bh)}
- {const hl=g.createRadialGradient(PCX,CY,R*.95,PCX,CY,R*1.45);hl.addColorStop(0,'rgba(255,255,255,.28)');hl.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=hl;g.beginPath();g.arc(PCX,CY,R*1.45,0,7);g.fill()}
- const k0=R/46;
- const draw=(b,a)=>{const x=PCX+Math.sin(a*D)*R,y=CY-Math.cos(a*D)*R,k=k0*(b.big?1.3:1)*(b.back?.9:1),sw=Math.max(1,Math.round(b.s.width*k)),sh=Math.max(1,Math.round(b.s.height*k));
-  g.save();g.globalAlpha=1-sm(70,125,Math.abs(a))*.85;g.translate(x,y);g.rotate(a*D);g.drawImage(b.s,Math.round(-sw/2),-sh+2,sw,sh);g.restore()};
- const vis=WORLD.map(b=>({b,a:((b.th-rot)%360+540)%360-180}));
- vis.filter(v=>v.b.back).forEach(v=>draw(v.b,v.a));
- // 행성 몸통: 땅 색 + 아래쪽 그림자 + 위쪽 반짝임
+ const SA=20,standY=CY-R*Math.cos(SA*D),dh=Math.min(H*.11,R*PX*.72);
+ {const hg=g.createRadialGradient(PCX,standY-dh/PX*.5,2,PCX,standY,R*2);hg.addColorStop(0,`rgba(${glow},${.55*gi})`);hg.addColorStop(1,`rgba(${glow},0)`);g.fillStyle=hg;g.fillRect(0,0,bw,bh)}
+ {const hl=g.createRadialGradient(PCX,CY,R*.95,PCX,CY,R*1.4);hl.addColorStop(0,'rgba(255,255,255,.25)');hl.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=hl;g.beginPath();g.arc(PCX,CY,R*1.4,0,7);g.fill()}
+ // 구 위의 점: phi = 꼭대기에서 앞쪽으로 내려온 각도, lam = 옆으로
+ const proj=(phi,lam)=>{const cl=Math.cos(lam);return{x:PCX+Math.sin(lam)*R,y:CY-R*cl*Math.cos(phi),z:cl*Math.sin(phi),up:Math.hypot(Math.sin(lam),cl*Math.cos(phi)),ang:Math.atan2(Math.sin(lam),cl*Math.cos(phi))}};
+ const WV=LM.map((_,i)=>(i?sm(i-.45,i-.05,u):1)*(i<4?1-sm(i+.05,i+.45,u):1));
+ const bk=[],fr=[],k0=R/50;
+ for(const b of WORLD){const wv=WV[b.sc];if(wv<=.01)continue;const phi=b.th-rot;if(phi<-80||phi>80)continue;const q=proj(phi*D,b.lam*D);q.b=b;q.phi=phi;q.wv=wv;(q.z<0?bk:fr).push(q)}
+ const drawB=q=>{const b=q.b,k=k0*(b.big?1.35:1)*(1+.35*Math.max(0,q.z)),sw=Math.max(1,Math.round(b.s.width*k)),sh=Math.max(1,Math.round(b.s.height*k*Math.max(.25,q.up)*(.15+.85*q.wv)));
+  const fa=Math.min(1,q.wv*1.6)*(1-sm(34,50,q.phi));if(fa<=0)return;
+  g.save();g.globalAlpha=fa;g.translate(q.x,q.y);g.rotate(q.ang);g.drawImage(b.s,Math.round(-sw/2),-sh+1,sw,sh);g.restore()};
+ bk.sort((a,b)=>a.z-b.z).forEach(drawB);
  const ground=mix(mix([136,190,112],[70,74,96],n),[190,128,112],ss);
  g.fillStyle=rgb(ground.map(v=>v*.72));g.beginPath();g.arc(PCX,CY,R,0,7);g.fill();
  g.fillStyle=rgb(ground);g.beginPath();g.arc(PCX,CY-1,R-1,0,7);g.fill();
- g.save();g.beginPath();g.arc(PCX,CY,R-1,0,7);g.clip();
- for(const d of DECO){const a=(d.th-rot)*D,rr=d.r*R,x=PCX+Math.sin(a)*rr,y=CY-Math.cos(a)*rr*.92;g.fillStyle=d.c<.25?'#ffe39a':d.c<.45?'#ff9aa8':rgb(ground.map(v=>v*(d.c<.75?.82:1.14)));g.fillRect(Math.round(x),Math.round(y),d.c<.45?1:2,1)}
- // 꼭대기를 지나는 길
- g.strokeStyle=rgb(mix(ground.map(v=>v*.6),[80,80,90],.4));g.lineWidth=Math.max(2,R*.09);g.beginPath();g.arc(PCX,CY,R-g.lineWidth/2,0,7);g.stroke();
- for(let a=0;a<360;a+=7){const aa=(a-rot%7)*D;g.fillStyle=n>.5?'#9a9aa2':'#f3e6b0';const rr=R-g.lineWidth/2;g.fillRect(Math.round(PCX+Math.sin(aa)*rr),Math.round(CY-Math.cos(aa)*rr),1,1)}
- const sh=g.createRadialGradient(PCX-R*.35,CY-R*.5,R*.1,PCX,CY,R*1.05);sh.addColorStop(0,'rgba(255,255,255,.22)');sh.addColorStop(.55,'rgba(255,255,255,0)');sh.addColorStop(1,'rgba(30,30,80,.38)');g.fillStyle=sh;g.fillRect(PCX-R,CY-R,R*2,R*2);g.restore();
- vis.filter(v=>!v.b.back).forEach(v=>draw(v.b,v.a));
- // 리온 발밑 그림자
- const standY=CY-R+1,dh=Math.min(H*.11,R*PX*.78);
- g.fillStyle='rgba(0,0,0,.28)';g.beginPath();g.ellipse(PCX,standY,dh/PX*.26,Math.max(1.2,dh/PX*.04),0,0,7);g.fill();
+ g.save();g.beginPath();g.arc(PCX,CY,R-.5,0,7);g.clip();
+ for(const d of DECO){const q=proj((d.th-rot)*D,d.lam*D);if(q.z<=0)continue;g.fillStyle=d.c<.2?'#ffe39a':d.c<.35?'#ff9aa8':rgb(ground.map(v=>v*(d.c<.7?.84:1.12)));g.fillRect(Math.round(q.x),Math.round(q.y),q.z>.5?2:1,1)}
+ const sh=g.createRadialGradient(PCX-R*.35,CY-R*.5,R*.1,PCX,CY,R*1.05);sh.addColorStop(0,'rgba(255,255,255,.2)');sh.addColorStop(.55,'rgba(255,255,255,0)');sh.addColorStop(1,'rgba(30,30,80,.4)');g.fillStyle=sh;g.fillRect(PCX-R,CY-R,R*2,R*2);g.restore();
+ fr.sort((a,b)=>a.z-b.z).forEach(drawB);
+ g.fillStyle='rgba(0,0,0,.28)';g.beginPath();g.ellipse(PCX,standY,dh/PX*.26,Math.max(1.2,dh/PX*.05),0,0,7);g.fill();
  ctx.imageSmoothingEnabled=false;ctx.drawImage(buf,0,0,bw,bh,0,0,W*dpr,H*dpr);
  const col=l>=1?'yellow':'white';walker(col,W/2,standY*PX+PX,dh,moving,!moving&&col==='yellow'&&l===3&&u>3.9&&JUMP.naturalWidth)}
 requestAnimationFrame(frame);
@@ -460,26 +459,25 @@ requestAnimationFrame(frame);
 /* =====================================================================
    맨 위 퀘스트 바 — 도장을 찍을 때마다 리온이 오른쪽으로 한 칸 (늘어났다 줄어드는 움직임)
    ===================================================================== */
-$('qticks').innerHTML=STAMP.map((_,i)=>`<i class="qtick" data-i="${i}"></i>`).join('');
+$('qticks').innerHTML=STAMP.map(()=>`<i class="qtick"></i>`).join('');
+const FACE={b:'#ffb3b3',r:'#b5ebb0',g:'#b3d9ff'};
+// 칸 순서: 찍은 도장(찍은 차례) → 내 코스에서 아직 안 찍은 곳 → 나머지. 그래서 켜진 칸은 늘 왼쪽부터 채워지고 리온은 그 끝에 섬
+const qOrder=()=>{const c=sortP(mine).map(stampKey),o=[...got];c.forEach(k=>{if(!o.includes(k))o.push(k)});STAMP.filter(k=>SGRP[k]==='b').concat(STAMP.filter(k=>SGRP[k]==='r'),STAMP.filter(k=>SGRP[k]==='g')).forEach(k=>{if(!o.includes(k))o.push(k)});return o};
 let qPos=-1;
-function qLayout(){const tr=$('qtrack'),Wt=tr.clientWidth,kw=46,pad=3,n=got.size,T=STAMP.length,usable=Wt-kw-pad*2-22;
- const xAt=i=>pad+usable*i/T;
- [...$('qticks').children].forEach((t,i)=>{t.style.left=(xAt(i+1)+kw/2)+'px';const k=[...got][i];t.classList.toggle('on',!!k);t.style.setProperty('--c',k?PAL[SGRP[k]]:'#fff')});
- $('qfill').style.width=(xAt(n)+kw-pad)+'px';
- $('qgoal').classList.toggle('on',n===T);
- $('qtxt').innerHTML=`<b>${n}</b>/${T}`;
+function qLayout(){const Wt=$('qtrack').clientWidth,T=STAMP.length,n=got.size,x0=24,x1=Wt-22,xAt=i=>x0+(x1-x0)*i/(T+1),ord=qOrder();
+ [...$('qticks').children].forEach((t,i)=>{t.style.left=xAt(i+1)+'px';t.style.setProperty('--c',FACE[SGRP[ord[i]]]);t.classList.toggle('on',got.has(ord[i]));t.title=sName(ord[i])});
+ $('qgoal').style.left=xAt(T+1)+'px';$('qgoal').classList.toggle('on',n===T);
+ const x=n===T?xAt(T+1):(xAt(n)+xAt(n+1))/2;   // 리온은 마지막으로 켜진 칸 바로 다음 사이에 섬
+ $('qfill').style.width=Math.max(0,x-4)+'px';
  $('qimg').src=`img/${lv()||n?'yellow':'white'}-idle.png`;
- return xAt(n)}
-function qMove(animate){const kn=$('qknob'),x=qLayout(),kw=46;
- if(!animate||qPos<0||CALM||x===qPos){kn.style.left=x+'px';kn.style.width=kw+'px';qPos=x;return}
- const from=qPos,dx=x-from;qPos=x;
- // 1) 가는 쪽으로 쭉 늘어남 → 2) 따라붙으며 줄어듦 → 3) 살짝 출렁
- const a=kn.animate([
-  {left:from+'px',width:kw+'px'},
-  {left:(dx>0?from:x)+'px',width:(kw+Math.abs(dx))+'px',offset:.45},
-  {left:(x+(dx>0?4:-4))+'px',width:(kw-6)+'px',offset:.8},
-  {left:x+'px',width:kw+'px'}],{duration:720,easing:'cubic-bezier(.3,.7,.4,1)'});
- a.onfinish=()=>{kn.style.left=x+'px';kn.style.width=kw+'px'};kn.style.left=x+'px'}
+ $('qtrack').setAttribute('aria-label',`도장 ${n}개 / ${T}개 · 도장 카드 열기`);
+ return x}
+function qMove(animate){const kn=$('qknob'),x=qLayout();
+ if(!animate||qPos<0||CALM||x===qPos){kn.style.left=x+'px';qPos=x;return}
+ const from=qPos;qPos=x;kn.style.left=x+'px';
+ // 전구가 통통 뛰어서 한 칸 앞으로
+ kn.animate([{left:from+'px',transform:'translateY(0)'},{left:(from+(x-from)*.5)+'px',transform:'translateY(-14px) rotate(8deg)',offset:.45},{left:x+'px',transform:'translateY(2px) scaleY(.9)',offset:.8},{left:x+'px',transform:'translateY(0)'}],{duration:650,easing:'ease-out'});
+ const t=$('qticks').children[got.size-1];if(t){setTimeout(()=>{t.classList.add('pop');setTimeout(()=>t.classList.remove('pop'),350)},450)}}
 addEventListener('resize',()=>qMove(false));
 $('qtrack').onclick=()=>openCard();
 
@@ -496,7 +494,9 @@ function render(){const R={intro:vIntro,story:vStory,how:vHow,pick:vPick,course:
 const after={};
 
 function vIntro(){return [`<div class="intro"><span class="kick">광주 동구 · ACC에서 걸어서 하루 여행 기획전</span><h1 class="t">다시 켜지는 하루</h1>
- <p class="sub">함께 갈 곳을 골라, 우리만의 하루 코스를 만들어요</p><button class="btn" data-go="story">시작하기</button>
+ <p class="sub">함께 갈 곳을 골라, 우리만의 하루 코스를 만들어요</p>
+ <ol class="steps"><li><i>1</i>보고 · 먹고 · 걷고 코스 고르기</li><li><i>2</i>코스 따라 걸으며 도장 찍기</li><li><i>3</i>도장마다 위 바의 리온이 한 칸씩</li></ol>
+ <button class="btn" data-go="story">${mine.length?'처음부터 새로 만들기':'시작하기'}</button>${mine.length?`<button class="btn2" style="width:100%;margin-top:8px" data-go="course">내가 만든 코스 이어 보기 (${mine.length}곳)</button>`:''}
  <p class="meta">보고 · 먹고 · 걷고 20곳 중에서 골라요<br>기획전은 오후 6시에 닫아요 (ACC 마감 기준)</p></div>`]}
 const STORY=[
  {t:'전구 리온은 바쁘게 살다가<br>빛을 잃었어요.'},
@@ -540,6 +540,7 @@ after.course=()=>requestAnimationFrame(drawMap);
 /* 패널 안 클릭 */
 $('panel').addEventListener('click',e=>{const t=e.target.closest('button,[data-snext]');if(!t)return;const d=t.dataset;
  if(d.go==='story'){si=0;setView('story')}
+ else if(d.go==='course'){toCourse()}
  else if(d.go==='how'){goU(0);setView('how')}
  else if('snext' in d&&view==='story'){if(si<STORY.length-1){si++;render()}}
  else if(d.opt==='rec'){ri=!ri;render()}
@@ -620,7 +621,7 @@ function toast(face,t,s,ms=3600){const e=$('toast');e.innerHTML=`<img class="px"
 
 /* 시작: 코스를 이미 만든 사람은 바로 내 코스로 */
 qMove(false);
-if(mine.length){U=4;setView('course',{force:1})}else setView('intro',{force:1});
+setView('intro',{force:1});
 requestAnimationFrame(()=>requestAnimationFrame(()=>$('panel').classList.remove('in')));
 </script>
 </body>
