@@ -477,6 +477,23 @@ const TREES=(()=>{const L=[];
  L.push(spr(10,7,(x,w,h)=>{x.fillStyle='#3f9a44';x.fillRect(0,2,w,h-2);x.fillRect(2,0,w-4,2);x.fillStyle='#ff9aa8';x.fillRect(2,2,1,1);x.fillRect(6,1,1,1);x.fillStyle='#fff3a0';x.fillRect(4,3,1,1)}));
  return L})();
 /* 배치: 리온이 걷는 가운데 길(lam ±11°)만 비우고 나머지는 빽빽하게. 랜드마크 7곳 주변은 조금 비우고 빛 조각은 길 쪽 바로 옆 */
+/* 시안: 반구 3D. 원래 장면별 배치(다음 누르면 바뀌는 것)는 그대로, 채움 건물만 새 건물·나무로 */
+const W3=(()=>{const out=[];
+ LM.forEach((L,i)=>{const c=i*STEP,h=(x,y)=>hash(i*31+x,y*17+3);
+  /* 중심 건물: 리온보다 조금 앞(아래쪽)에, 길에서 조금 떨어지게 */
+  L.forEach((m,j)=>out.push({th:c+26+j*6,lam:Math.sign(m.lam)*(17+Math.abs(m.lam)*.15),s:SP[m.k],big:1,sc:i,p:'brg'.includes(m.k[0])?m.k[0]:null}));
+  /* 부가 건물: 지평선 뒤에서 위로 살짝 보이게, 한쪽에 3개씩 */
+  for(const side of[-1,1])for(let j=0;j<3;j++){const r=h(j,side+2);let sp;
+   if(i===3)sp=r<.7?TREES[(r*90|0)%TREES.length]:NEWB[NEWB.PARK];
+   else if(i===2)sp=r<.6?NEWB[8+((r*10|0)%3)]:NEWB[(r*40|0)%4];
+   else sp=r<.6?NEWB[4+((r*10|0)%4)]:NEWB[(r*40|0)%4];
+   out.push({th:c-4-j*6-r*3,lam:side*(14+j*11+r*5),s:sp,sc:i,tree:TREES.includes(sp),flat:sp===NEWB[NEWB.PARK]})}
+  /* 나무: 앞쪽에 띄엄띄엄 4그루 */
+  for(let j=0;j<4;j++){const r=h(j,9),side=j%2?1:-1;out.push({th:c+16+j*9+r*6,lam:side*(9+((j*17+r*30)%26)),s:TREES[(r*70|0)%TREES.length],sc:i,tree:1})}
+});
+ /* 신호등: 장면마다 붙이지 않고 군데군데 하나씩 */
+ [[1,-1,30],[2,1,16],[3,-1,4],[4,1,26]].forEach(([i,side,o])=>out.push({th:i*STEP+o,lam:side*13,s:NEWB[NEWB.LIGHT],pole:1,sc:i}));
+ return out})();
 const CROSS=[40,130,220,310];let SPIN=0,SPT=0;
 const RINGI=(()=>{const out=[],LMK=[['b1','b',1],['rfood','r'],['g1','g'],['b2','b',1],['rcafe','r'],['g2','g'],['b3','b']],n=LMK.length;
  const lms=LMK.map(([k,p,on],i)=>{const side=i%2?1:-1,th=i/n*360+20,lam=side*(26+(i*13%3)*6);out.push({th,lam,s:SP[k],big:1,flat:k[0]==='g',p,on:!!on});return{th,lam}});
@@ -564,7 +581,7 @@ function frame(now){requestAnimationFrame(frame);
  const drawR=q=>{const it=q.it;if(!it.s)return;
   const ph=q.phi*D,la=it.lam*D,cl=Math.cos(la),sl=Math.sin(la),cp=Math.cos(ph),sp2=Math.sin(ph);
   const p0=[sl,cl*cp,cl*sp2],E1=[cl,-sl*cp,-sl*sp2],E2=[0,-sp2,cp];
-  const fa=q.phi<-80?Math.max(0,(q.phi+100)/20):1;if(fa<=0)return;g.globalAlpha=fa;
+  const fa=(q.phi<-80?Math.max(0,(q.phi+100)/20):1)*(it.fa??1);if(fa<=0)return;g.globalAlpha=fa;
   const SW=it.s.width,SH=it.s.height,nL=Math.max(2,Math.min(64,Math.ceil(Math.hypot(E2[0],E2[1])*it.d*R/.5)+1)),nS=it.w>.12?Math.ceil(SW/4):1,cw=SW/nS;
   const near=E2[2]>=0?1:-1,layers=[];for(let j=0;j<nL;j++)layers.push(-near*(.5-j/(nL-1)));   // 먼 겹부터
   layers.forEach((t,j)=>{const img=j===nL-1?it.s:dark(it.s);
@@ -584,9 +601,12 @@ function frame(now){requestAnimationFrame(frame);
     g.drawImage(RF.c,sx,0,Math.ceil(cw),1,0,0,Math.ceil(cw)+1.2,1)}}
   g.setTransform(1,0,0,1,0,0);g.globalAlpha=1};
  const drawP=q=>{const it=q.it;if(!it.p)return;const ph=q.phi*D,la=it.lam*D,cl=Math.cos(la),k=1+it.h*1.1+.03,zb=cl*Math.sin(ph),pa=Math.max(0,Math.min(1,(zb+.12)/.2)),v=[Math.sin(la)*k,cl*Math.cos(ph)*k,cl*Math.sin(ph)*k];
-  const x=PCX+R*v[0],y=CY-R*v[1],c=PIECE[it.p].join(','),on=it.on,tw=on?.9+.1*Math.sin(now/300+q.phi):.7,rr=R*(on?.12:.085)*(1+.08*Math.sin(now/400+q.phi));
+  const x=PCX+R*v[0],y=CY-R*v[1],c=PIECE[it.p].join(','),on=it.on,tw=on?.9+.1*Math.sin(now/300+q.phi):.7,rr=(it.pr?it.pr*R:R*(on?.12:.085))*(1+.08*Math.sin(now/400+q.phi));
   if(pa<=0)return;g.globalAlpha=pa;const gg=g.createRadialGradient(x,y,0,x,y,rr);gg.addColorStop(0,`rgba(255,255,255,${on?tw:.55})`);gg.addColorStop(.35,`rgba(${c},${tw})`);gg.addColorStop(1,`rgba(${c},0)`);g.fillStyle=gg;g.beginPath();g.arc(x,y,rr,0,7);g.fill();g.globalAlpha=1};
- for(const b of WORLD){if(RING)break;const wv=WV[b.sc];if(wv<=.01)continue;const phi=b.th-rot;if(phi<-80||phi>80)continue;const q=proj(phi*D,b.lam*D);q.b=b;q.phi=phi;q.wv=wv;(q.z<0?bk:fr).push(q)}
+ for(const b of W3){if(RING)break;const wv=1;const phi=b.th-rot;if(phi<-100||phi>85)continue;const q=proj(phi*D,b.lam*D);
+  const kk=k0*(b.big?1.1:b.pole?1.6:1.15)/R,w=b.s.width*kk,hw=w/2*180/Math.PI,lam=b.pole?b.lam:Math.sign(b.lam)*Math.max(Math.abs(b.lam),12+hw);
+  if(lam!==b.lam){const q2=proj(phi*D,lam*D);Object.assign(q,q2)}
+  q.it={p:b.p,on:1,pr:b.p?Math.min(.065,Math.max(w*.42,.05)):0,s:b.s,lam,w,h:b.s.height*kk*(b.flat?.6:1)*(.15+.85*wv),d:b.pole?w:b.tree?w*.8:w*.5,fa:1};q.phi=phi;(q.z<0?rbk:rfr).push(q)}
  const drawB=q=>{const b=q.b,k=k0*(b.big?1.35:1)*(1+.35*Math.max(0,q.z)),sw=Math.max(1,Math.round(b.s.width*k)),sh=Math.max(1,Math.round(b.s.height*k*Math.max(.25,q.up)*(.15+.85*q.wv)));
   const fa=Math.min(1,q.wv*1.6)*(1-sm(34,50,q.phi));if(fa<=0)return;
   g.save();g.globalAlpha=fa;g.translate(q.x,q.y);g.rotate(q.ang);g.drawImage(b.s,Math.round(-sw/2),-sh+1,sw,sh);g.restore()};
