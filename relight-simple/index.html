@@ -171,9 +171,9 @@ p.lead{font-size:14.5px;color:var(--mute);line-height:1.55;word-break:keep-all;m
 .sheet.on{transform:none}
 .sheet .x{position:absolute;right:12px;top:12px;width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.9);font-size:18px;box-shadow:0 2px 10px rgba(40,44,90,.1)}
 .sheet h3{font-size:23px;font-weight:700;margin:8px 0 2px;padding-right:44px}
-.shead{display:flex;align-items:center;gap:8px;padding-right:46px;margin-top:6px}.shead h3{padding-right:0;margin:0;flex:1;min-width:0;word-break:keep-all}
-.mst{flex:none;display:flex;flex-direction:column;align-items:center;gap:0;padding:4px 6px 3px;border-radius:14px;background:#fff;border:1.5px dashed rgba(42,44,69,.3);font-size:10.5px;color:var(--mute);line-height:1.1}
-.mst img{width:30px;height:30px}.mst.got{background:color-mix(in srgb,var(--c) 40%,#fff);border:1.5px solid transparent;color:var(--ink)}
+.shead{display:flex;align-items:center;gap:6px;padding-right:52px;margin-top:8px}
+.mst{flex:none;display:flex;align-items:center;gap:3px;height:26px;padding:0 10px 0 3px;border-radius:999px;background:#fff;border:1.5px dashed rgba(42,44,69,.3);font-size:12px;color:var(--ink);line-height:1}
+.mst img{width:22px;height:22px}.mst.got{background:color-mix(in srgb,var(--c) 40%,#fff);border:1.5px solid transparent;color:var(--ink)}
 .sheet .area{font-size:13px;color:var(--mute)}
 .sheet .ph{margin:12px 0 4px}
 .sheet .ph img{width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:20px;display:block}
@@ -643,18 +643,18 @@ function drawMap(){const v=$('map');if(!v)return;const Wm=v.clientWidth,Hm=v.cli
 /* 장소 · 도장 카드 시트 */
 let sheetFor=null;
 function miniStamp(sk){const on=got.has(sk),c=PAL[SGRP[sk]];
- return `<button class="mst${on?' got':''}" style="--c:${c}" data-stamp="${sk}" ${on?'disabled':''} aria-label="${on?'도장 완료':'도착했으면 도장 찍기'}"><img class="px" src="img/stamp-${on?GK[SGRP[sk]].face:'white'}.png" alt=""><span>${on?'완료':'도장'}</span></button>`}
+ return `<button class="mst${on?' got':''}" style="--c:${c}" data-stamp="${sk}" ${on?'disabled':''} aria-label="${on?'도장 완료':'도착했으면 도장 찍기'}"><img class="px" src="img/stamp-${on?GK[SGRP[sk]].face:'white'}.png" alt=""><span>${on?'도장 완료':'도장 찍기'}</span></button>`}
 function stampBox(sk){const on=got.has(sk),c=PAL[SGRP[sk]];
  return `<button class="stampbox${on?' got':''}" style="--c:${c}" data-stamp="${sk}" ${on?'disabled':''}><img class="px" src="img/stamp-${on?GK[SGRP[sk]].face:'white'}.png" alt=""><span><b>${on?'도장 완료!':'도착했으면 도장 찍기'}</b><small>${on?'이곳의 빛 조각을 찾았어요.':(SNAME[sk]?sName(sk)+' 어디서나 찍을 수 있어요. ':'')+'위치를 한 번 확인해요.'}</small></span></button>`}
 function placeHTML(id){const p=PID[id],gk=GK[p.k],c=pc(p.k),m=MORE[id],on=mine.includes(p);
  const ph=m?`<figure class="ph"><img src="img/place/${m.ph[0]}.webp" alt="${m.ph[1]}"><figcaption>사진: <a href="${phUrl(m.ph[3])}" target="_blank" rel="noopener">${m.ph[2]}</a></figcaption></figure>`:'';
  const txt=m?`<div class="txt"><p>${esc(m.p[0])}</p>${m.p.length>1?`<div class="rmb" hidden>${m.p.slice(1).map(t=>`<p>${esc(t)}</p>`).join('')}</div><button class="rm" data-rm aria-expanded="false">더 읽기</button>`:''}</div><div class="card tip"><b>${m.tt}</b>${m.tip.map(t=>`<p>${esc(t)}</p>`).join('')}</div>`:`<div class="txt"><p>${esc(p.d)}</p></div>`;
  const menu=p.m?`<ul class="menu">${p.m.map(x=>`<li><span>${esc(x[0])}</span><b>${esc(x[1])}</b></li>`).join('')}</ul>`:'';
- return `<span class="pill" style="--c:${c}">${gk.t}</span><div class="shead"><h3 id="stitle">${esc(p.name)}</h3>${miniStamp(stampKey(p))}</div><p class="area">${esc(p.area||'동명동 · '+p.menu)}</p>${ph}${txt}${menu}
+ return `<div class="shead"><span class="pill" style="--c:${c}">${gk.t}</span>${miniStamp(stampKey(p))}</div><h3 id="stitle">${esc(p.name)}</h3><p class="area">${esc(p.area||'동명동 · '+p.menu)}</p>${ph}${txt}${menu}
  <div class="sact"><button class="addbig${on?' on':''}" style="--c:${c}" data-toggle="${id}">${on?'✓ 코스에 담았어요 (빼기)':'+ 코스에 담기'}</button>
  <div class="links sm"><a class="n" href="${nOne(p)}" target="_blank" rel="noopener">네이버 지도</a><a class="k" href="${kOne(p)}" target="_blank" rel="noopener">카카오맵</a></div></div>`}
 function groupHTML(sk){const cat=sk==='dfood'?'food':'cafe',list=PL.r.filter(p=>p.cat===cat);
- return `<span class="pill" style="--c:${PAL.r}">먹고</span><div class="shead"><h3 id="stitle">${SNAME[sk]}</h3>${miniStamp(sk)}</div><p class="area">동명동 ${cat==='food'?'음식점':'카페'} 아무 곳에서나 도장을 찍어요</p><ul class="picks">${list.map(p=>`<li><div><b>${esc(p.name)}</b><span>${esc(p.menu)}</span><p>${esc(p.d)}</p></div><button data-open="${p.id}">보기</button></li>`).join('')}</ul>`}
+ return `<div class="shead"><span class="pill" style="--c:${PAL.r}">먹고</span>${miniStamp(sk)}</div><h3 id="stitle">${SNAME[sk]}</h3><p class="area">동명동 ${cat==='food'?'음식점':'카페'} 아무 곳에서나 도장을 찍어요</p><ul class="picks">${list.map(p=>`<li><div><b>${esc(p.name)}</b><span>${esc(p.menu)}</span><p>${esc(p.d)}</p></div><button data-open="${p.id}">보기</button></li>`).join('')}</ul>`}
 function cardHTML(){const inC=new Set(mine.map(stampKey));
  return `<h3 id="stitle">도장판 ${got.size} / ${STAMP.length}</h3><p class="area">코스에 없는 곳도 도착하면 도장을 찍을 수 있어요. 도장을 찍을수록 리온이 더 밝아져요. 노란 테두리는 내 코스에 있는 곳이에요.</p><div class="scard" style="margin-top:14px">
  ${GO.map(gq=>{const ks=STAMP.filter(k=>SGRP[k]===gq);return `<div class="grp" style="--c:${PAL[gq]}"><h4><i></i>${GK[gq].t}<small>${ks.filter(k=>got.has(k)).length} / ${ks.length}</small></h4><div class="cells">${ks.map(k=>{const on=got.has(k);return `<button class="cell${on?' got':''}${inC.has(k)?' mine':''}" style="--c:${PAL[gq]}" data-cell="${k}"><img class="px" src="img/stamp-${on?GK[gq].face:'white'}.png" alt=""><b>${sName(k)}</b><small>${on?'도장 완료':'장소 보기'}</small></button>`}).join('')}</div></div>`}).join('')}
