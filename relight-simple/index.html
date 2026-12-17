@@ -448,7 +448,7 @@ const SPR={},BSPR={},IDLE={},JUMP=img('img/yellow-jump.png');
 ['white','yellow'].forEach(s=>{SPR[s]=img(`img/${s}-walk.png`);BSPR[s]=img(`img/${s}-back.png`);IDLE[s]=img(`img/${s}-idle.png`)});
 ['red','green','blue'].forEach(s=>{IDLE[s]=img(`img/${s}-idle.png`)});
 /* 빛 조각: 위에서 내려와 리온에게 쏙. 들어간 순간 잠깐 그 색으로 빛났다가 노란 빛 세기로 돌아감 */
-const PIECES=[],FL={k:null,t0:-1e9},RION={x:0,y:0,h:0};
+let DHs=0;const PIECES=[],FL={k:null,t0:-1e9},RION={x:0,y:0,h:0};
 function dropPiece(k,done){if(CALM){FL.k=k;FL.t0=performance.now();done&&done();return}PIECES.push({k,t0:performance.now(),x0:RION.x+(Math.random()-.5)*120,done})}
 const SKY={night:[[18,20,52],[70,66,120]],day:[[150,200,245],[236,232,250]],sunset:[[120,96,170],[255,190,150]]};
 
@@ -484,16 +484,17 @@ function frame(now){requestAnimationFrame(frame);
  const R=PR*zoom,CY=PCY+(1-zoom)*PR*.5;
  const FG={red:[255,110,110],green:[120,240,120],blue:[110,180,255]},wsc=LM.map((_,i)=>Math.max(0,1-Math.abs(u-i)*1.6)),fw=wsc[1]+wsc[2]+wsc[3];
  const fc=fw>.01?[0,1,2].map(k=>[1,2,3].reduce((a,i)=>a+FG[SCOL[i]][k]*wsc[i],0)/fw):[255,215,120];
- const L=view==='story'?storyL:l,fl=FL.k?Math.max(0,1-(now-FL.t0)/900):0;
+ const SC=view==='story'?storyCol:null,L=view==='story'?storyL:l,fl=FL.k?Math.max(0,1-(now-FL.t0)/900):0;
  let glow=fw>.5?fc:[255,215,120],gi=([.25,.55,.8,1][L]*(wsc[0]+wsc[4])+.7*fw)*(1+.05*Math.sin(now/500));
  if(fl>0){glow=mix(glow,PIECE[FL.k],fl);gi+=fl*.9}
- const SA=20,standY=CY-R*Math.cos(SA*D),dh=Math.min(H*.11,R*PX*.72,Math.max(60,(standY*PX-70)*.9));
+ if(SC){glow=PIECE[SC];gi=.9*(1+.05*Math.sin(now/500))+fl*.6}
+ const SA=20,standY=CY-R*Math.cos(SA*D),wantDH=$('panel').classList.contains('down')?H*.075:H*.15;DHs=DHs?DHs+(wantDH-DHs)*.1:wantDH;const dh=Math.min(DHs,Math.max(60,(standY*PX-70)*.95));
  {const hg=g.createRadialGradient(PCX,standY-dh/PX*.5,2,PCX,standY,R*2);hg.addColorStop(0,`rgba(${glow},${.55*gi})`);hg.addColorStop(1,`rgba(${glow},0)`);g.fillStyle=hg;g.fillRect(0,0,bw,bh)}
  {const hl=g.createRadialGradient(PCX,CY,R*.95,PCX,CY,R*1.4);hl.addColorStop(0,'rgba(255,255,255,.25)');hl.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=hl;g.beginPath();g.arc(PCX,CY,R*1.4,0,7);g.fill()}
  // 구 위의 점: phi = 꼭대기에서 앞쪽으로 내려온 각도, lam = 옆으로
  const proj=(phi,lam)=>{const cl=Math.cos(lam);return{x:PCX+Math.sin(lam)*R,y:CY-R*cl*Math.cos(phi),z:cl*Math.sin(phi),up:Math.hypot(Math.sin(lam),cl*Math.cos(phi)),ang:Math.atan2(Math.sin(lam),cl*Math.cos(phi))}};
  const WV=LM.map((_,i)=>(i?sm(i-.45,i-.05,u):1)*(i<4?1-sm(i+.05,i+.45,u):1));
- const bk=[],fr=[],k0=Math.min(R,bw*.3)/50;
+ const bk=[],fr=[],k0=Math.min(R,bw*.45)/50;
  for(const b of WORLD){const wv=WV[b.sc];if(wv<=.01)continue;const phi=b.th-rot;if(phi<-80||phi>80)continue;const q=proj(phi*D,b.lam*D);q.b=b;q.phi=phi;q.wv=wv;(q.z<0?bk:fr).push(q)}
  const drawB=q=>{const b=q.b,k=k0*(b.big?1.35:1)*(1+.35*Math.max(0,q.z)),sw=Math.max(1,Math.round(b.s.width*k)),sh=Math.max(1,Math.round(b.s.height*k*Math.max(.25,q.up)*(.15+.85*q.wv)));
   const fa=Math.min(1,q.wv*1.6)*(1-sm(34,50,q.phi));if(fa<=0)return;
@@ -509,7 +510,7 @@ function frame(now){requestAnimationFrame(frame);
  g.fillStyle='rgba(0,0,0,.28)';g.beginPath();g.ellipse(PCX,standY,dh/PX*.26,Math.max(1.2,dh/PX*.05),0,0,7);g.fill();
  ctx.imageSmoothingEnabled=false;ctx.drawImage(buf,0,0,bw,bh,0,0,W*dpr,H*dpr);
  RION.x=W/2;RION.y=standY*PX-dh*.75;RION.h=dh;
- const col=fl>.35&&!moving?PNAME[FL.k]:L>=1?'yellow':'white';walker(col,W/2,standY*PX+PX,dh,moving&&col!==PNAME[FL.k],!moving&&col==='yellow'&&L===3&&u>3.9&&JUMP.naturalWidth);
+ const col=SC?PNAME[SC]:fl>.35&&!moving?PNAME[FL.k]:L>=1?'yellow':'white';walker(col,W/2,standY*PX+PX,dh,moving&&col!==PNAME[FL.k],!moving&&col==='yellow'&&L===3&&u>3.9&&JUMP.naturalWidth);
  for(let i=PIECES.length-1;i>=0;i--){const pc=PIECES[i],t=Math.min(1,(now-pc.t0)/800),e=t*t,x=pc.x0+(RION.x-pc.x0)*e,y=70+(RION.y-70)*e,c=PIECE[pc.k].join(','),rr=(7-3*e)*dpr;
   ctx.save();ctx.globalCompositeOperation='lighter';const gg=ctx.createRadialGradient(x*dpr,y*dpr,0,x*dpr,y*dpr,rr*3);gg.addColorStop(0,'rgba(255,255,255,1)');gg.addColorStop(.3,`rgba(${c},.95)`);gg.addColorStop(1,`rgba(${c},0)`);ctx.fillStyle=gg;ctx.beginPath();ctx.arc(x*dpr,y*dpr,rr*3,0,7);ctx.fill();ctx.restore();
   if(t>=1){PIECES.splice(i,1);FL.k=pc.k;FL.t0=now;pc.done&&pc.done()}}}
@@ -589,7 +590,7 @@ const STORY=[
   after:'빛 조각은 하나만 모아도 리온이 켜지고, 모을수록 더 밝아져요.'},
  {f:'note',last:1}];
 const PIECE={b:[255,120,130],r:[120,235,130],g:[110,175,255]},PNAME={b:'red',r:'green',g:'blue'};
-let storyL=0,dropTok=0;
+let storyL=0,storyCol=null,dropTok=0;
 function vStory(){const s=STORY[si];
  const dots=`<div class="sdots">${STORY.map((x,i)=>`<i class="${i<=si?'on':''}" style="${i<=si?'background:var(--ink)':''}"></i>`).join('')}</div>`;
  const body=s.f==='note'?`<div class="note"><span class="from">&lt;리온이 보내는 편지&gt;</span><h2 class="t">우리의 ‘웰니스’란</h2>
@@ -600,11 +601,11 @@ function vStory(){const s=STORY[si];
  ${s.rows?`<ul class="prow">${s.rows.map(([k,a,b],i)=>`<li id="prow${i}" style="--c:${PAL[k]}"><i></i><span><b>${a}</b><small>${b}</small></span></li>`).join('')}</ul><p class="pafter" id="pafter">${esc(s.after)}</p>`:''}`;
  return [`<div class="story">${dots}${body}</div>`,
  s.last?`<button class="btn2" data-sprev>이전</button><button class="btn" data-go="how">코스 만들기</button>`:`<button class="btn2" data-${si?'sprev':'go="how"'}>${si?'이전':'건너뛰기'}</button><button class="btn" data-snext>다음</button>`]}
-after.story=()=>{const tok=++dropTok,s=STORY[si];
+after.story=()=>{const tok=++dropTok,s=STORY[si];storyCol=null;
  if(s.f==='white'){storyL=0;return}
  if(s.f==='note'){storyL=3;return}
  storyL=0;['b','r','g'].forEach((k,i)=>setTimeout(()=>{if(tok!==dropTok||view!=='story')return;
-  dropPiece(k,()=>{if(tok!==dropTok)return;storyL=i+1;const li=$('prow'+i);if(li)li.classList.add('on');if(i===2){const pa=$('pafter');if(pa)pa.classList.add('on')}})},CALM?50:350+i*1100))};
+  dropPiece(k,()=>{if(tok!==dropTok)return;storyCol=k;const li=$('prow'+i);if(li)li.classList.add('on');if(i===2)setTimeout(()=>{if(tok!==dropTok)return;storyCol=null;storyL=3;FL.k=null;const pa=$('pafter');if(pa)pa.classList.add('on')},1300)})},CALM?50:350+i*1100))};
 function vHow(){return [`<span class="kick">코스 만들기</span><h2 class="t">어떻게 코스를 만들까요?</h2>
  <p class="lead">고른 곳은 보고 → 먹고 → 걷고 순서로 이어 드려요.</p>
  <ol class="steps"><li><i>1</i>보고 · 먹고 · 걷는 곳을 골라 코스 만들기</li><li><i>2</i>코스를 따라 걸으며 도장 찍기</li><li><i>3</i>도장을 찍을수록 리온이 다시 밝아져요</li></ol>
