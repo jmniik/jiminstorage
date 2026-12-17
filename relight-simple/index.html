@@ -635,14 +635,14 @@ setView('intro',{force:1});
    처음 연출: 빨강 · 초록 · 파랑 빛이 꼬리를 그리며 모여 → 노랗게 터지고 → 제목 → 밤 행성으로
    처음 온 사람만 보고(두 번째부터는 바로 첫 화면), 누르면 건너뜀
    ===================================================================== */
-const showPanel=()=>requestAnimationFrame(()=>requestAnimationFrame(()=>$('panel').classList.remove('in')));
+const showPanel=()=>{const go=()=>$('panel').classList.remove('in');requestAnimationFrame(()=>requestAnimationFrame(go));setTimeout(go,120)};
 function playBurst(done){const el=$('burst'),c=$('bcv'),x=c.getContext('2d');el.hidden=false;
  let Wb,Hb,dp,stars;const fit=()=>{dp=Math.min(devicePixelRatio||1,2);Wb=el.clientWidth;Hb=el.clientHeight;c.width=Wb*dp;c.height=Hb*dp;x.setTransform(dp,0,0,dp,0,0);stars=Array.from({length:Math.round(Wb*Hb/1800)},(_,i)=>[hash(i,3)*Wb,hash(3,i)*Hb,.3+hash(i,7)*.7])};fit();
  const CX=()=>Wb/2,CY=()=>Hb*.4,R0=()=>Math.hypot(Wb,Hb)*.62;
  const O=[{c:[255,128,140],a:3.5,s:1.25},{c:[130,240,140],a:-.55,s:1.1},{c:[120,180,255],a:1.6,s:1.35}].map(o=>({...o,tr:[]}));
  const T1=1700,T2=2150,T3=3300;let t0=performance.now(),end=false,tok=0;
  const finish=()=>{if(end)return;end=true;el.classList.add('out');showPanel();setTimeout(()=>{el.hidden=true;done&&done()},900)};
- el.onclick=finish;
+ el.onclick=finish;setTimeout(finish,T3+400);
  const orb=(px,py,r,c,a)=>{const gg=x.createRadialGradient(px,py,0,px,py,r*3.2);gg.addColorStop(0,`rgba(255,255,255,${a})`);gg.addColorStop(.18,`rgba(${c},${a})`);gg.addColorStop(.45,`rgba(${c},${a*.35})`);gg.addColorStop(1,`rgba(${c},0)`);x.fillStyle=gg;x.beginPath();x.arc(px,py,r*3.2,0,7);x.fill()};
  const step=now=>{if(end)return;const t=now-t0;
   x.fillStyle='#0d1026';x.fillRect(0,0,Wb,Hb);
@@ -653,9 +653,9 @@ function playBurst(done){const el=$('burst'),c=$('bcv'),x=c.getContext('2d');el.
     o.tr.forEach(([qx,qy],i)=>{const f=i/o.tr.length;orb(qx,qy,5+9*f,o.c.join(','),.05+.22*f)});orb(px,py,15,o.c.join(','),.95)}}
   // 모인 자리에서 노란 빛이 커지며 터짐
   if(t>T1-250){const k=Math.min(1,(t-T1+250)/(T2-T1+250)),r=20+k*k*Math.hypot(Wb,Hb)*1.1;
-   const gg=x.createRadialGradient(CX(),CY(),0,CX(),CY(),r);gg.addColorStop(0,'rgba(255,255,240,1)');gg.addColorStop(.35,'rgba(255,226,130,.95)');gg.addColorStop(.75,'rgba(255,200,90,.55)');gg.addColorStop(1,'rgba(255,190,80,0)');x.fillStyle=gg;x.fillRect(0,0,Wb,Hb)}
+   const w=t>T2?Math.sin(now/260)*.06+Math.sin(now/170)*.03:0,rr=r*(1+w);const gg=x.createRadialGradient(CX(),CY(),0,CX(),CY(),rr);gg.addColorStop(0,'rgba(255,255,240,1)');gg.addColorStop(.35,'rgba(255,226,130,.95)');gg.addColorStop(.75,'rgba(255,200,90,.55)');gg.addColorStop(1,'rgba(255,190,80,0)');x.fillStyle=gg;x.fillRect(0,0,Wb,Hb)}
   x.globalCompositeOperation='source-over';
-  if(t>T2){const k=Math.min(1,(t-T2)/500);x.fillStyle=`rgba(255,236,170,${k*.9})`;x.fillRect(0,0,Wb,Hb);$('btitle').classList.add('on');$('bskip').style.opacity=0}
+  if(t>T2){const k=Math.min(1,(t-T2)/500);x.fillStyle=`rgba(255,236,170,${k*.55})`;x.fillRect(0,0,Wb,Hb);$('btitle').classList.add('on');$('bskip').style.opacity=0}
   if(t>=T3)return finish();
   requestAnimationFrame(step)};
  requestAnimationFrame(step)}
