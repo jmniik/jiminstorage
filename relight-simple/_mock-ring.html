@@ -479,9 +479,8 @@ const TREES=(()=>{const L=[];
 /* 배치: 리온이 걷는 가운데 길(lam ±11°)만 비우고 나머지는 빽빽하게. 랜드마크 7곳 주변은 조금 비우고 빛 조각은 길 쪽 바로 옆 */
 const CROSS=[40,130,220,310];let SPIN=0,SPT=0;
 const RINGI=(()=>{const out=[],LMK=[['b1','b',1],['rfood','r'],['g1','g'],['b2','b',1],['rcafe','r'],['g2','g'],['b3','b']],n=LMK.length;
- const lms=LMK.map(([k,p,on],i)=>{const side=i%2?1:-1,th=i/n*360+20,lam=side*(26+(i*13%3)*6);out.push({th,lam,s:SP[k],big:1,flat:k[0]==='g'});
-  out.push({th:th-7,lam:side*18,p,on:!!on});return{th,lam}});
- CROSS.forEach(th=>{for(const side of[-1,1])out.push({th:th+side*2,lam:side*17,s:NEWB[NEWB.LIGHT],thin:1})});
+ const lms=LMK.map(([k,p,on],i)=>{const side=i%2?1:-1,th=i/n*360+20,lam=side*(26+(i*13%3)*6);out.push({th,lam,s:SP[k],big:1,flat:k[0]==='g',p,on:!!on});return{th,lam}});
+ CROSS.forEach(th=>{for(const side of[-1,1])out.push({th:th+side*2,lam:side*17,s:NEWB[NEWB.LIGHT],pole:1})});
  const ok=(T,L,gap)=>!lms.some(m=>Math.abs(((T-m.th)%360+540)%360-180)<gap&&Math.abs(m.lam-L)<20)&&!CROSS.some(c=>Math.abs(((T-c)%360+540)%360-180)<5&&Math.abs(L)<24);
  const plain=NEWB.filter((_,i)=>i!==NEWB.PARK&&i!==NEWB.BRIDGE&&i!==NEWB.LIGHT);
  for(let lam=21;lam<=80;lam+=15)for(const side of[-1,1]){const step=16+lam*.1;
@@ -490,7 +489,9 @@ const RINGI=(()=>{const out=[],LMK=[['b1','b',1],['rfood','r'],['g1','g'],['b2',
    let sp;if(lam<30)sp=h<.75?TREES[(h*97|0)%TREES.length]:plain[(h*131|0)%plain.length];
    else if(h<.07)sp=NEWB[NEWB.PARK];else if(h<.11)sp=NEWB[NEWB.BRIDGE];
    else sp=h<.4?TREES[(h*97|0)%TREES.length]:plain[(h*131|0)%plain.length];
-   out.push({th:T,lam:L,s:sp,tree:TREES.includes(sp),flat:sp===NEWB[NEWB.PARK],thin:sp===NEWB[NEWB.BRIDGE]||sp.width<=5})}}
+   out.push({th:T,lam:L,s:sp,tree:TREES.includes(sp),flat:sp===NEWB[NEWB.PARK],pole:sp.width<=5})}}
+ out.forEach(it=>{if(!it.s)return;const f=(it.big?1.9:it.pole?2:1.4)/105;it.w=it.s.width*f;it.h=it.s.height*f*(it.flat?.6:1);it.d=it.pole?it.w:it.tree?it.w*.8:it.w*.5;
+  const hw=it.w/2*180/Math.PI,sg=Math.sign(it.lam)||1;it.lam=sg*Math.max(Math.abs(it.lam),14+hw+1.5)});
  return out})();
 const FR={w:270,h:360,foot:350,body:347,fps:30},JFR={w:334,h:410,foot:400,dx:-7.5};
 const img=src=>{const i=new Image();i.src=src;return i};
@@ -514,7 +515,15 @@ function goU(to){if(Math.abs(to-U)<.001)return;goBack=to<U;const from=U,dur=CALM
 function walker(n,cx,by,dh,walk,jump,t0){
  const T=(performance.now()-(jump&&t0?t0:0))/1000*FR.fps,im=jump?JUMP:walk?(goBack&&BSPR[n].naturalWidth?BSPR[n]:SPR[n]):IDLE[n],G=jump?JFR:FR;if(!im||!im.complete||!im.naturalWidth)return;
  const N=Math.max(1,Math.round(im.naturalWidth/G.w)),f=Math.floor(T)%N,k=dh/FR.body;
- ctx.imageSmoothingEnabled=false;ctx.drawImage(im,f*G.w,0,G.w,G.h,Math.round((cx-G.w*k/2+(G.dx||0)*k)*dpr),Math.round((by-G.foot*k)*dpr),Math.round(G.w*k*dpr),Math.round(G.h*k*dpr))}
+ ctx.imageSmoothingEnabled=false;
+ const X=Math.round((cx-G.w*k/2+(G.dx||0)*k)*dpr),Y=Math.round((by-G.foot*k)*dpr),DW=Math.round(G.w*k*dpr),DH=Math.round(G.h*k*dpr);
+ /* 시안: 리온 두께. 전구는 둥그니까 뒤로 갈수록 작아지는 겹(구 단면)으로 쌓음. 살짝 위에서 보는 각도라 뒤 겹이 위로 비쳐 보임 */
+ {const key=(im.src||'')+'|'+f,C=walker._c||(walker._c={});let dk=C[key];
+  if(!dk){dk=document.createElement('canvas');dk.width=G.w;dk.height=G.h;const tx=dk.getContext('2d');tx.drawImage(im,f*G.w,0,G.w,G.h,0,0,G.w,G.h);tx.globalCompositeOperation='source-atop';tx.fillStyle='rgba(40,34,60,.42)';tx.fillRect(0,0,G.w,G.h);C[key]=dk}
+  const cxp=X+DW/2,cyp=Y+DH*.52,depth=DW*.62,lift=Math.sin(22*Math.PI/180),nL=Math.max(8,Math.min(28,Math.round(depth*lift/1.5)));
+  for(let j=nL;j>=1;j--){const u=j/nL,sc=Math.sqrt(Math.max(0,1-u*u*.92)),w2=DW*sc,h2=DH*sc,yo=-u*depth*lift;
+   ctx.drawImage(dk,0,0,G.w,G.h,Math.round(cxp-w2/2),Math.round(cyp-(cyp-Y)*sc+yo),Math.round(w2),Math.round(h2))}}
+ ctx.drawImage(im,f*G.w,0,G.w,G.h,X,Y,DW,DH)}
 let zoom=1;
 function frame(now){requestAnimationFrame(frame);
  let moving=false;
@@ -551,24 +560,36 @@ function frame(now){requestAnimationFrame(frame);
  if(RING){const sp=SPIN;for(const it of RINGI){const phi=((it.th-sp)%360+540)%360-180;if(phi<-100)continue;const q=proj(phi*D,it.lam*D);q.it=it;q.phi=phi;(q.z<0?rbk:rfr).push(q)}}
  /* 건물 = 진짜 3D 상자. 행성 중심(핵)에서 바깥으로 섬 → 정면에 오면 옥상이 보이고, 지평선 쪽으로 가면 벽이 보임 */
  const SXY=(v)=>[PCX+R*v[0],CY-R*v[1]],add=(a,b,t)=>[a[0]+b[0]*t,a[1]+b[1]*t,a[2]+b[2]*t];
- const drawR=q=>{const it=q.it;
-  if(it.s){const ph=q.phi*D,la=it.lam*D,cl=Math.cos(la),sl=Math.sin(la),cp=Math.cos(ph),sp2=Math.sin(ph);
-   const p=[sl,cl*cp,cl*sp2],e1=[cl,-sl*cp,-sl*sp2],e2=[0,-sp2,cp];
-   const f=(it.big?1.9:it.thin&&it.s.width<=5?2:1.4)/105,w=it.s.width*f,h=it.s.height*f*(it.flat?.5:1),d=it.thin?.004:it.flat?w*.5:Math.min(w,.09)*.8;
-   const fa=q.phi<-80?Math.max(0,(q.phi+100)/20):1;if(fa<=0)return;g.globalAlpha=fa;
-   const s2=e2[2]>=0?1:-1,s1=e1[2]>=0?1:-1,C=it.s._c||(it.s._c=(()=>{const x=it.s.getContext('2d'),W=it.s.width,Hh=it.s.height,px=(xx,yy)=>x.getImageData(xx,yy,1,1).data;
-     let top=[120,120,130];for(let yy=0;yy<Hh;yy++){const c=px(W/2|0,yy);if(c[3]>200){top=[c[0],c[1],c[2]];break}}const m=px(W/2|0,Hh*.6|0);return{top,mid:m[3]>200?[m[0],m[1],m[2]]:top}})());
-   const base=(a,b)=>add(add(p,e1,a*w/2),e2,b*d/2),up=v=>add(v,p,h),poly=(pts,col)=>{g.fillStyle=col;g.beginPath();pts.map(SXY).forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.fill()};
-   // 옆면
-   if(!it.thin)poly([base(s1,-1),base(s1,1),up(base(s1,1)),up(base(s1,-1))],rgb(C.mid.map(v=>v*.62)));
-   // 앞벽: 그림을 그대로 붙임
-   const o=SXY(up(base(-1,s2))),ax=[R*e1[0]*w/it.s.width,-R*e1[1]*w/it.s.width],ay=[-R*p[0]*h/it.s.height,R*p[1]*h/it.s.height];
-   g.save();g.transform(ax[0],ax[1],ay[0],ay[1],o[0],o[1]);g.drawImage(it.s,0,0);g.restore();
-   // 옥상 (정면에 가까울수록 잘 보임)
-   if(p[2]>0&&!it.thin)poly([up(base(-1,-1)),up(base(1,-1)),up(base(1,1)),up(base(-1,1))],rgb(C.top.map(v=>v*(it.tree?1:.92))));
-   g.globalAlpha=1}
-  else if(q.z>-.05){const c=PIECE[it.p].join(','),on=it.on,tw=on?.9+.1*Math.sin(now/300+q.phi):.75,rr=R*(on?.13:.09)*(.6+.4*Math.max(0,q.z));
-   const gg=g.createRadialGradient(q.x,q.y,0,q.x,q.y,rr);gg.addColorStop(0,`rgba(255,255,255,${on?tw:.5})`);gg.addColorStop(.35,`rgba(${c},${tw})`);gg.addColorStop(1,`rgba(${c},0)`);g.fillStyle=gg;g.beginPath();g.arc(q.x,q.y,rr,0,7);g.fill()}};
+ const nrm=v=>{const l=Math.hypot(v[0],v[1],v[2]);return[v[0]/l,v[1]/l,v[2]/l]},dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+ const dark=sp=>sp._dk||(sp._dk=(()=>{const c=document.createElement('canvas');c.width=sp.width;c.height=sp.height;const x=c.getContext('2d');x.drawImage(sp,0,0);x.globalCompositeOperation='source-atop';x.fillStyle='rgba(20,24,40,.38)';x.fillRect(0,0,c.width,c.height);return c})());
+ const roofOf=sp=>sp._rf||(sp._rf=(()=>{const W=sp.width,Hh=sp.height,dt=sp.getContext('2d').getImageData(0,0,W,Hh).data,c=document.createElement('canvas');c.width=W;c.height=1;const x=c.getContext('2d'),top=[];
+   for(let i=0;i<W;i++){let t=-1;for(let y=0;y<Hh;y++){if(dt[(y*W+i)*4+3]>128){t=y;break}}top.push(t);if(t>=0){const o=(t*W+i)*4;x.fillStyle=`rgb(${Math.min(255,dt[o]*1.08)},${Math.min(255,dt[o+1]*1.08)},${Math.min(255,dt[o+2]*1.08)})`;x.fillRect(i,0,1,1)}}
+   return{c,top}})());
+ const drawR=q=>{const it=q.it;if(!it.s)return;
+  const ph=q.phi*D,la=it.lam*D,cl=Math.cos(la),sl=Math.sin(la),cp=Math.cos(ph),sp2=Math.sin(ph);
+  const p0=[sl,cl*cp,cl*sp2],E1=[cl,-sl*cp,-sl*sp2],E2=[0,-sp2,cp];
+  const fa=q.phi<-80?Math.max(0,(q.phi+100)/20):1;if(fa<=0)return;g.globalAlpha=fa;
+  const SW=it.s.width,SH=it.s.height,nL=Math.max(2,Math.min(64,Math.ceil(Math.hypot(E2[0],E2[1])*it.d*R/.5)+1)),nS=it.w>.12?Math.ceil(SW/4):1,cw=SW/nS;
+  const near=E2[2]>=0?1:-1,layers=[];for(let j=0;j<nL;j++)layers.push(-near*(.5-j/(nL-1)));   // 먼 겹부터
+  layers.forEach((t,j)=>{const img=j===nL-1?it.s:dark(it.s);
+   for(let k=0;k<nS;k++){const sx=k*cw,a=((sx+cw/2)/SW-.5)*it.w;
+    const P=nrm([p0[0]+E1[0]*Math.tan(a)+E2[0]*Math.tan(t*it.d),p0[1]+E1[1]*Math.tan(a)+E2[1]*Math.tan(t*it.d),p0[2]+E1[2]*Math.tan(a)+E2[2]*Math.tan(t*it.d)]);
+    const e=E1,U=p0,cwW=cw/SW*it.w;
+    const L=[P[0]-e[0]*cwW/2+U[0]*it.h,P[1]-e[1]*cwW/2+U[1]*it.h];
+    const ox=PCX+R*L[0],oy=CY-R*L[1];
+    g.setTransform(R*e[0]*cwW/cw,-R*e[1]*cwW/cw,-R*U[0]*it.h/SH,R*U[1]*it.h/SH,ox,oy);
+    g.drawImage(img,sx,0,Math.ceil(cw),SH,0,0,Math.ceil(cw)+1.2,SH)}});
+  if(p0[2]>0){const RF=roofOf(it.s);
+   for(let k=0;k<nS;k++){const sx=k*cw;let tY=1e9;for(let i=Math.floor(sx);i<Math.min(SW,Math.ceil(sx+cw));i++)if(RF.top[i]>=0)tY=Math.min(tY,RF.top[i]);if(tY===1e9)continue;
+    const a=(sx/SW-.5)*it.w,hT=it.h*(1-tY/SH),cwW=cw/SW*it.w,tb=-.5*it.d;
+    const B=nrm([p0[0]+E1[0]*Math.tan(a)+E2[0]*Math.tan(tb),p0[1]+E1[1]*Math.tan(a)+E2[1]*Math.tan(tb),p0[2]+E1[2]*Math.tan(a)+E2[2]*Math.tan(tb)]);
+    const ox=PCX+R*(B[0]+p0[0]*hT),oy=CY-R*(B[1]+p0[1]*hT);
+    g.setTransform(R*E1[0]*cwW/cw,-R*E1[1]*cwW/cw,R*E2[0]*it.d,-R*E2[1]*it.d,ox,oy);
+    g.drawImage(RF.c,sx,0,Math.ceil(cw),1,0,0,Math.ceil(cw)+1.2,1)}}
+  g.setTransform(1,0,0,1,0,0);g.globalAlpha=1};
+ const drawP=q=>{const it=q.it;if(!it.p)return;const ph=q.phi*D,la=it.lam*D,cl=Math.cos(la),k=1+it.h*1.35+.05,v=[Math.sin(la)*k,cl*Math.cos(ph)*k,cl*Math.sin(ph)*k];
+  if(v[2]<0&&Math.hypot(v[0],v[1])<1)return;const x=PCX+R*v[0],y=CY-R*v[1],c=PIECE[it.p].join(','),on=it.on,tw=on?.9+.1*Math.sin(now/300+q.phi):.7,rr=R*(on?.12:.085)*(1+.08*Math.sin(now/400+q.phi));
+  const gg=g.createRadialGradient(x,y,0,x,y,rr);gg.addColorStop(0,`rgba(255,255,255,${on?tw:.55})`);gg.addColorStop(.35,`rgba(${c},${tw})`);gg.addColorStop(1,`rgba(${c},0)`);g.fillStyle=gg;g.beginPath();g.arc(x,y,rr,0,7);g.fill()};
  for(const b of WORLD){if(RING)break;const wv=WV[b.sc];if(wv<=.01)continue;const phi=b.th-rot;if(phi<-80||phi>80)continue;const q=proj(phi*D,b.lam*D);q.b=b;q.phi=phi;q.wv=wv;(q.z<0?bk:fr).push(q)}
  const drawB=q=>{const b=q.b,k=k0*(b.big?1.35:1)*(1+.35*Math.max(0,q.z)),sw=Math.max(1,Math.round(b.s.width*k)),sh=Math.max(1,Math.round(b.s.height*k*Math.max(.25,q.up)*(.15+.85*q.wv)));
   const fa=Math.min(1,q.wv*1.6)*(1-sm(34,50,q.phi));if(fa<=0)return;
@@ -585,7 +606,7 @@ function frame(now){requestAnimationFrame(frame);
  if(RING){const sp=SPIN;g.fillStyle='rgba(255,255,255,.75)';
   for(const c of CROSS){const phi=((c-sp)%360+540)%360-180;if(phi<-90||phi>178)continue;
    for(let l=-12;l<=12;l+=3){const a=proj((phi-1.6)*D,l*D),b=proj((phi+1.6)*D,l*D);if(a.z<0&&b.z<0)continue;g.strokeStyle='rgba(255,255,255,.7)';g.lineWidth=Math.max(.8,R*.025);g.beginPath();g.moveTo(a.x,a.y);g.lineTo(b.x,b.y);g.stroke()}}}
- rfr.filter(q=>q.it.s).sort((a,b)=>a.z-b.z).forEach(drawR);rfr.filter(q=>!q.it.s).forEach(drawR);
+ rfr.sort((a,b)=>a.z-b.z).forEach(drawR);rbk.concat(rfr).forEach(drawP);
  g.fillStyle='rgba(0,0,0,.28)';g.beginPath();g.ellipse(PCX,standY,dh/PX*.26,Math.max(1.2,dh/PX*.05),0,0,7);g.fill();
  ctx.imageSmoothingEnabled=false;ctx.drawImage(buf,0,0,bw,bh,0,0,W*dpr,H*dpr);
  RION.x=W/2;RION.y=standY*PX-dh*.75;RION.h=dh;
