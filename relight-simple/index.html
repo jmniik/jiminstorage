@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#0d1026">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard-dynamic-subset.min.css">
 <title>다시 켜지는 하루 · 모바일 시안 v3</title>
-<meta name="claude:search" content="광주 동구 ACC 주변을 걷는 하루 여행 코스 만들기 모바일 페이지예요. 리온이 짠 ACC 하루 코스에 동명동 밥집과 카페만 골라 넣고, 장소마다 도장을 찍으면 위쪽 퀘스트 바에서 리온 캐릭터가 한 칸씩 나아가요. 작은 행성 위를 걷는 픽셀 캐릭터와 파스텔 반투명 패널로 꾸민 스탬프 투어 시안이에요.">
+<meta name="claude:search" content="광주 동구 ACC 주변을 걷는 하루 여행 코스 만들기 모바일 페이지예요. 보고·먹고·걷는 곳을 골라 나만의 코스를 만들고, 장소마다 도장을 찍으면 위쪽 퀘스트 바에서 리온 캐릭터가 한 칸씩 나아가요. 작은 행성 위를 걷는 픽셀 캐릭터와 파스텔 반투명 패널로 꾸민 스탬프 투어 시안이에요.">
 <style>
 :root{--ink:#2a2c45;--mute:#6e7090;--r:#ff8f8f;--g:#8fe08a;--b:#8cc8ff;--y:#ffd66b;
  --glass:rgba(255,255,255,.58);--glass2:rgba(255,255,255,.78);--edge:rgba(255,255,255,.85);--shadow:0 10px 40px rgba(40,44,90,.18)}
@@ -89,19 +89,7 @@ p.lead{font-size:14.5px;color:var(--mute);line-height:1.55;word-break:keep-all;m
 .chips em{font-style:normal;color:var(--mute)}
 .rec .btn{padding:11px;font-size:15px;margin-top:10px}
 
-/* 리온이 짠 코스 (보고·걷고 고정, 먹고만 고르기) */
-.tl{list-style:none;display:flex;flex-direction:column;gap:6px}
-.tl li{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:16px;background:rgba(255,255,255,.55);border:2px solid transparent}
-.tl .no{width:28px;height:28px;flex:none;border-radius:50%;background:var(--c);display:grid;place-items:center;font-weight:700;font-size:13px}
-.tl button{flex:1;min-width:0;text-align:left}
-.tl b{display:block;font-size:15px}.tl small{font-size:12px;color:var(--mute)}
-.tl .fix{flex:none;font-size:11px;color:var(--mute);padding:3px 8px;border-radius:999px;background:rgba(42,44,69,.07)}
-.tl .pickme{background:color-mix(in srgb,var(--c) 24%,#fff);border:2px dashed #6cc865}
-.tl .pickme.set{border-style:solid;border-color:#8fe08a}
-.tl .pickme .go{flex:none;font-size:12px;font-weight:700;padding:5px 10px;border-radius:999px;background:#fff}
-.fixnote{padding:13px;border-radius:999px;text-align:center;font-size:14px;color:var(--mute);background:rgba(42,44,69,.06)}
-
-/* 먹고 고르기 */
+/* 나만의 코스 */
 .seg{display:flex;gap:4px;padding:4px;border-radius:999px;background:rgba(255,255,255,.5);margin-bottom:12px}
 .seg[hidden]{display:none}
 .seg button{flex:1;padding:8px;border-radius:999px;font-size:14px;color:var(--mute)}
@@ -295,7 +283,7 @@ const phUrl=u=>u[0]==='K'?'https://www.kogl.or.kr/recommend/recommendDivView.do?
 const GOODS=[['photo-squishy','빛 조각 전구 말랑이'],['photo-grip','맥세이프 그립톡'],['glow-1','야광 스티커'],['tape-1','마스킹테이프 · 메모지'],['magnet-1','마그넷 세트'],['mood-1','무드등']];
 
 /* 추천 코스 (원본과 같음) */
-const REC_OLD=[{t:'짧은 코스',s:'옛 전남도청에서 시작해 동명동에서 끝나는 짧은 길이에요.',ids:['b3','g2','r5']},
+const REC=[{t:'짧은 코스',s:'옛 전남도청에서 시작해 동명동에서 끝나는 짧은 길이에요.',ids:['b3','g2','r5']},
            {t:'긴 코스',s:'금남로에서 동명동까지 하루 동안 천천히 걷는 길이에요.',ids:['b2','b3','b1','r10','g1']}];
 const MAXP=5;
 
@@ -306,10 +294,7 @@ const kRoute=a=>'https://map.kakao.com/?map_type=TYPE_MAP&target=walk&rt='+a.fla
 const nOne=p=>'https://map.naver.com/p/search/'+enc(p.name+(p.cat?' 동명동':''));
 const kOne=p=>'https://place.map.kakao.com/'+p.kid;
 const eta=a=>{let m=0;for(let i=1;i<a.length;i++)m+=Math.hypot(a[i].mx-a[i-1].mx,a[i].my-a[i-1].my)*.818;m*=1.3;return{km:(m/1000).toFixed(1),min:Math.max(1,Math.round(m/67))}};
-/* 코스 뼈대: 보고 3곳 → 밥 → 카페 → 걷고 3곳 (보고·걷고는 고정, 밥·카페만 고름) */
-const SEQ=['b2','b3','b1','@food','@cafe','g2','g3','g1'];
-const ordP=p=>p.k==='r'?(p.cat==='cafe'?4:3):SEQ.indexOf(p.id);
-const sortP=a=>a.slice().sort((x,y)=>ordP(x)-ordP(y));
+const sortP=a=>a.slice().sort((x,y)=>GO.indexOf(x.k)-GO.indexOf(y.k));
 
 /* ===== 도장 (원본 로직 그대로) ===== */
 const ll=p=>[(2*Math.atan(Math.exp(p.my/6378137))-Math.PI/2)*180/Math.PI,p.mx/6378137*180/Math.PI];
@@ -358,10 +343,6 @@ const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){re
 const store=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 let got=new Set(load(K_ST,[]).filter(k=>STAMP.includes(k)));     // 넣은 순서 = 찍은 순서
 let mine=load(K_C,[]).map(i=>PID[i]).filter(Boolean);
-const sel={food:mine.find(p=>p.cat==='food')?.id||null,cafe:mine.find(p=>p.cat==='cafe')?.id||null};  // 예전 저장값에서 밥·카페만 이어 받음
-const build=()=>SEQ.map(s=>s[0]==='@'?(sel[s.slice(1)]&&PID[sel[s.slice(1)]]):PID[s]).filter(Boolean);
-const done=()=>!!(sel.food&&sel.cafe);
-mine=(sel.food||sel.cafe)?build():[];
 const saveC=()=>store(K_C,mine.map(p=>p.id)),saveS=()=>store(K_ST,[...got]);
 const lv=()=>GO.filter(k=>mine.some(p=>p.k===k)).length;
 const pc=k=>PAL[k];
@@ -511,7 +492,7 @@ $('qtrack').onclick=()=>openCard();
    아래 패널 — 화면마다 내용만 바꿈, 처음 들어올 때 아래에서 올라옴
    ===================================================================== */
 let view='intro',si=0,step=0,rcat='food',ri=null,courseMsg='';
-const PH={intro:'auto',story:'var(--sh)',base:'60dvh',pick:'56dvh',course:'56dvh'};
+const PH={intro:'auto',story:'var(--sh)',how:'auto',pick:'56dvh',course:'56dvh'};
 function storyH(){const pv=$('pv'),pn=$('panel'),keep=si,old=pv.innerHTML,od=$('pdock').innerHTML;let m=0;pn.style.setProperty('--ph','auto');
  STORY.forEach((_,i)=>{si=i;const [b,d]=vStory();pv.innerHTML=b;$('pdock').innerHTML=d;m=Math.max(m,pn.scrollHeight,22+pv.scrollHeight+$('pdock').offsetHeight)});
  si=keep;pv.innerHTML=old;$('pdock').innerHTML=od;pn.style.setProperty('--sh',Math.ceil(m)+6+'px')}
@@ -519,43 +500,39 @@ function setView(v,opt={}){if(v==='story'&&!$('panel').style.getPropertyValue('-
  p.style.setProperty('--ph',PH[v]==='auto'?'auto':PH[v]);render();
  if(first){$('pv').classList.remove('fade');void $('pv').offsetWidth;$('pv').classList.add('fade');$('pv').scrollTop=0}}
 $('grab').onclick=()=>$('panel').classList.toggle('tall');
-function render(){const R={intro:vIntro,story:vStory,base:vBase,pick:vPick,course:vCourse}[view];const [body,dock]=R();$('pv').innerHTML=body;$('pdock').innerHTML=dock||'';after[view]&&after[view]()}
+function render(){const R={intro:vIntro,story:vStory,how:vHow,pick:vPick,course:vCourse}[view];const [body,dock]=R();$('pv').innerHTML=body;$('pdock').innerHTML=dock||'';after[view]&&after[view]()}
 const after={};
 
 function vIntro(){return [`<div class="intro"><span class="kick">광주 동구 · ACC에서 걸어서 하루 여행 기획전</span><h1 class="t">다시 켜지는 하루</h1>
- <p class="sub">ACC 하루 코스는 리온이 짜 둘게요. 밥이랑 카페만 골라 주세요</p>
- <ol class="steps"><li><i>1</i>리온이 짠 ACC 하루 코스 보기</li><li><i>2</i>동명동 밥집 · 카페만 고르기</li><li><i>3</i>걸으며 도장 8개 모으면 리온이 켜져요</li></ol>
- <button class="btn" data-go="story">${done()?'처음부터 다시 보기':'시작하기'}</button>${done()?`<button class="btn2" style="width:100%;margin-top:8px" data-go="course">내 코스 이어 보기</button>`:''}
- <p class="meta">보고 3곳 · 걷고 3곳은 정해져 있고, 먹고 14곳 중에서 골라요<br>기획전은 오후 6시에 닫아요 (ACC 마감 기준)</p></div>`]}
+ <p class="sub">함께 갈 곳을 골라, 우리만의 하루 코스를 만들어요</p>
+ <ol class="steps"><li><i>1</i>보고 · 먹고 · 걷고 코스 고르기</li><li><i>2</i>코스 따라 걸으며 도장 찍기</li><li><i>3</i>도장마다 위 바의 리온이 한 칸씩</li></ol>
+ <button class="btn" data-go="story">${mine.length?'처음부터 새로 만들기':'시작하기'}</button>${mine.length?`<button class="btn2" style="width:100%;margin-top:8px" data-go="course">내가 만든 코스 이어 보기 (${mine.length}곳)</button>`:''}
+ <p class="meta">보고 · 먹고 · 걷고 20곳 중에서 골라요<br>기획전은 오후 6시에 닫아요 (ACC 마감 기준)</p></div>`]}
 /* 이야기: 원본 사이트 장면 글 그대로. 넘길 때마다 행성이 다음 장면으로 굴러감 */
 const STORY=[
  {c:'#e9e8ff',f:'white',t:'빛을 잃은 하루',p:['전구 ‘리온’이 바쁘게 살다 자신을 돌보지 못해 빛을 잃었어요.','다시 빛을 내려면 빛 조각을 찾아야 한대요.','빛 조각은 빛의 3원색을 따라 3색의 빛 조각이 있어요.','빛 조각을 찾으러 빛고을 광주로 가는 리온이의 여정에 함께해주세요.']},
  {c:PAL.b,f:'red',t:'<em style="color:#e0606a">빨간 빛 조각</em>, 보고',p:['광주는 민주화의 도시이자 문화의 도시래요.','옛 전남도청 전시관과 전일빌딩에서 광주의 민주화 역사를 알아보고,','ACC 문화창조원에서 현재 전시중인 여러 전시를 찬찬히 보아요.']},
  {c:PAL.r,f:'green',t:'<em style="color:#3fa84a">초록 빛 조각</em>, 먹고',p:['ACC 근처 동명동에 여러 맛집들이 있어요.','같이 온 친구, 연인, 가족들과 여유롭게 밥을 먹고,','카페에서 담소를 나누며 여유로운 시간을 보내요.']},
  {c:PAL.g,f:'blue',t:'<em style="color:#3f8fd8">파란 빛 조각</em>, 걷고',p:['ACC 주변에 여러 광장들이 있어요.','ACC 아시아문화광장과 5·18민주광장을 천천히 걸으며 주변 전경을 보아요.','ACC 하늘마당은 ACC 지붕 위에 있는 넓은 잔디언덕이에요.']},
- {c:'#ffe7a3',f:'yellow',t:'다시 <em style="color:#e0a020">켜지는</em> 곳',p:['보고 · 먹고 · 걷는 곳에서 빛 조각을 모으면 리온이 다시 켜져요.','보고 걷는 길은 리온이 미리 정해 뒀어요.','동명동에서 밥이랑 카페만 골라 주면 오늘의 코스가 완성돼요.'],last:1}];
+ {c:'#ffe7a3',f:'yellow',t:'다시 <em style="color:#e0a020">켜지는</em> 곳',p:['보고 · 먹고 · 걷는 곳에서 빛 조각을 모으면 리온이 다시 켜져요.','함께 갈 곳을 골라 오늘의 코스를 만들어 줄래요?'],last:1}];
 function vStory(){const s=STORY[si];return [`<div class="story"><div class="sdots">${STORY.map((x,i)=>`<i class="${i<=si?'on':''}" style="${i<=si?'background:'+(i&&i<4?x.c:'var(--ink)'):''}"></i>`).join('')}</div>
  <h2 class="t" style="margin-top:4px">${s.t}</h2><div class="sp">${s.p.map(x=>`<p>${esc(x)}</p>`).join('')}</div>
  </div>`,
- s.last?`<button class="btn2" data-sprev>이전</button><button class="btn" data-go="base">리온의 코스 보기</button>`:`<button class="btn2" data-${si?'sprev':'go="base"'}>${si?'이전':'건너뛰기'}</button><button class="btn" data-snext>다음</button>`]}
-const AI_CARD=`<button class="card opt" data-opt="ai" style="--c:#fff1c2;margin-top:12px"><span class="ic"><img class="px" src="img/yellow-idle.png" alt="" style="height:38px"></span><span><b>리온에게 골라 달라고 하기 <span class="pill" style="--c:#eee;font-size:11px;vertical-align:2px">준비 중</span></b><small>누구랑 왔는지, 뭐가 당기는지 말해 주면 리온이 밥집 · 카페를 골라 줘요</small></span><span class="go">›</span></button>`;
-function vBase(){
- return [`<span class="kick">리온이 짠 코스</span><h2 class="t">오늘의 하루 코스</h2>
- <p class="lead">보고 · 걷는 길은 리온이 정해 뒀어요. <b>초록 칸 두 곳</b>만 골라 주면 끝!</p>
- <ol class="tl">${SEQ.map((x,i)=>{if(x[0]==='@'){const cat=x.slice(1),p=sel[cat]&&PID[sel[cat]];
-   return `<li class="pickme${p?' set':''}" style="--c:${PAL.r}"><span class="no">${i+1}</span><button data-pickcat="${cat}"><b>${p?esc(p.name):cat==='food'?'밥 먹을 곳':'쉬어 갈 카페'}</b><small>먹고 · ${p?esc(p.menu):cat==='food'?'동명동 음식점 6곳 중 하나':'동명동 카페 8곳 중 하나'}</small></button><button class="go" data-pickcat="${cat}">${p?'바꾸기':'고르기'}</button></li>`}
-  const p=PID[x];return `<li style="--c:${PAL[p.k]}"><span class="no">${i+1}</span><button data-open="${p.id}"><b>${esc(p.name)}</b><small>${GK[p.k].t} · ${esc(p.area)}</small></button><span class="fix">고정</span></li>`}).join('')}</ol>
- ${AI_CARD}`,
- done()?`<button class="btn2" data-pickcat="food">밥 · 카페 바꾸기</button><button class="btn" data-go="course">코스 완성</button>`
-  :`<button class="btn" data-pickcat="${sel.food?'cafe':'food'}">${sel.food?'카페 고르기':'밥 · 카페 고르기'}</button>`]}
+ s.last?`<button class="btn2" data-sprev>이전</button><button class="btn" data-go="how">코스 만들기</button>`:`<button class="btn2" data-${si?'sprev':'go="how"'}>${si?'이전':'건너뛰기'}</button><button class="btn" data-snext>다음</button>`]}
+function vHow(){return [`<span class="kick">코스 만들기</span><h2 class="t">어떻게 코스를 만들까요?</h2>
+ <p class="lead">고른 곳은 보고 → 먹고 → 걷고 순서로 이어 드려요. 담은 색이 늘수록 리온이 밝아져요.</p>
+ <div class="opts"><button class="card opt" data-opt="pick" style="--c:#ffe1ea"><span class="ic">✋</span><span><b>나만의 코스</b><small>보고 · 먹고 · 걷고 차례로, 가고 싶은 곳을 최대 5곳 골라요</small></span><span class="go">›</span></button>
+ <button class="card opt" data-opt="ai" style="--c:#fff1c2"><span class="ic"><img class="px" src="img/yellow-idle.png" alt="" style="height:38px"></span><span><b>리온에게 추천받기 <span class="pill" style="--c:#eee;font-size:11px;vertical-align:2px">준비 중</span></b><small>누구랑, 얼마나 걸을지 말해 주면 리온이 코스를 짜 줘요</small></span><span class="go">›</span></button></div>`]}
 const thumb=p=>MORE[p.id]?`<img src="img/place/${MORE[p.id].ph[0]}.webp" alt="" loading="lazy">`:`<img class="px" src="img/${GK[p.k].face}.png" alt="">`;
-function vPick(){const cat=step?'cafe':'food',c=PAL.r,list=PL.r.filter(p=>p.cat===cat),cur=sel[cat];
- return [`<span class="pill" style="--c:${c}">${step+1}/2 먹고</span><h2 class="t">${step?'카페는 어디로 갈까요?':'밥은 어디서 먹을까요?'}</h2>
- <p class="lead">${step?'밥 먹고 쉬어 갈 동명동 카페 8곳이에요. 한 곳만 골라요.':'전시를 보고 들를 동명동 음식점 6곳이에요. 일행 입맛에 맞는 한 곳을 골라요.'}</p>
- <div class="plist">${list.map(p=>{const on=cur===p.id;return `<div class="card pc${on?' on':''}" style="--c:${c}"><div class="th">${thumb(p)}</div><div class="bd"><b>${esc(p.name)}</b><span class="m">${esc(p.menu)}</span><p>${esc(p.d)}</p>
-  <div class="act"><button data-more="${p.id}">자세히</button><button class="add" data-add="${p.id}">${on?'✓ 여기로 골랐어요':'여기로 할래요'}</button></div></div></div>`}).join('')}</div>
- ${AI_CARD}`,
- `<button class="btn2" data-back>이전</button><button class="btn" data-next ${cur?'':'disabled'}>${step?'코스 완성':'다음: 카페 고르기'}</button>`]}
+function vPick(){const k=GO[step],gk=GK[k],c=pc(k),list=PL[k].filter(p=>k!=='r'||p.cat===rcat),n=mine.length;
+ const q=k==='b'?'어디서 볼까요?':k==='r'?'어디서 먹을까요?':'어디서 걸을까요?';
+ const lead=k==='r'?'동명동 음식점과 카페예요. 일행 입맛에 맞는 곳을 골라요.':k==='b'?'ACC 주변 전시관이에요. 자세히를 누르면 쉬운 설명을 미리 볼 수 있어요.':'ACC 주변 광장과 잔디언덕이에요. 지치면 쉬어 가요.';
+ return [`<span class="pill" style="--c:${c}">${step+1}/3 ${gk.t}</span><h2 class="t">${q}</h2><p class="lead">${lead}</p>
+ ${k==='r'?`<div class="seg"><button data-cat="food" class="${rcat==='food'?'on':''}">음식점 6</button><button data-cat="cafe" class="${rcat==='cafe'?'on':''}">카페 8</button></div>`:''}
+ <div class="plist">${list.map(p=>{const on=mine.includes(p);return `<div class="card pc${on?' on':''}" style="--c:${c}"><div class="th">${thumb(p)}</div><div class="bd"><b>${esc(p.name)}</b><span class="m">${esc(p.menu||p.area)}</span><p>${esc(p.d)}</p>
+  <div class="act"><button data-more="${p.id}">자세히</button><button class="add" data-add="${p.id}">${on?'✓ 담았어요':'+ 담기'}</button></div></div></div>`}).join('')}</div>`,
+ `<button class="btn2" data-back>이전</button><div class="cnt"><b>${n} / ${MAXP}곳</b><span class="cdots">${Array.from({length:MAXP},(_,i)=>`<i style="${mine[i]?'background:'+pc(mine[i].k):''}"></i>`).join('')}</span></div>
+ <button class="btn" data-next ${step===2&&!n?'disabled':''}>${step<2?`다음: ${GK[GO[step+1]].t}`:'코스 완성'}</button>`]}
 function vCourse(){const a=sortP(mine),e=a.length>=2?eta(a):null;
  return [`<span class="kick">${courseMsg||`${a.length}곳을 보고 → 먹고 → 걷고 순서로 이었어요`}</span><h2 class="t">우리의 하루 코스</h2>
  <div class="map" id="map"><div class="bg" id="mapbg"></div><svg id="mapsvg"></svg><span class="cp">© OpenStreetMap</span></div>
@@ -563,7 +540,7 @@ function vCourse(){const a=sortP(mine),e=a.length>=2?eta(a):null;
  <div class="sec"><h3>가는 순서 · 도장 <button class="more" data-card>도장 카드 ${got.size}/${STAMP.length}</button></h3><p class="lead" style="margin-bottom:6px">장소를 누르면 쉬운 설명을 볼 수 있어요. 도착하면 도장을 찍어요.</p>
  <ol class="stops">${a.map((p,i)=>{const sk=stampKey(p),on=got.has(sk);return `<li class="stop" style="--c:${pc(p.k)}"><span class="no">${i+1}</span><button class="nm" data-open="${p.id}"><b>${esc(p.name)}</b><small>${GK[p.k].t} · ${esc(p.menu||p.area)} · 설명 보기 ›</small></button>
   <button class="st${on?' got':''}" data-stamp="${sk}" ${on?'disabled':''}><img class="px" src="img/stamp-${on?GK[p.k].face:'white'}.png" alt="">${on?'도장 완료':'도장 찍기'}</button></li>`}).join('')}</ol></div>
- <div class="redo"><button class="btn2" data-edit>밥 · 카페 바꾸기</button><button class="btn2" data-new>처음부터 다시</button></div>
+ <div class="redo"><button class="btn2" data-edit>코스 바꾸기</button><button class="btn2" data-new>처음부터 다시</button></div>
  <div class="sec"><h3>기획전 굿즈</h3><p class="lead" style="margin-bottom:8px">사이트에서는 안내만 해요. 가격과 파는 곳은 아직 정해지지 않았어요.</p>
  <div class="goods">${GOODS.map(([f,n])=>`<figure><img src="goods/${f}.webp" alt="${n}" loading="lazy"><figcaption>${n}<br><small style="color:var(--mute)">가격 미정</small></figcaption></figure>`).join('')}</div></div>
  <div class="sec"><div class="card info">기획전은 <b>오후 6시</b>에 닫아요 (ACC 마감 기준). 전시마다 관람료와 기간이 달라서, 가기 전에 ACC 누리집 전시 일정을 확인해 주세요.</div></div>
@@ -574,27 +551,26 @@ after.course=()=>requestAnimationFrame(drawMap);
 $('panel').addEventListener('click',e=>{const t=e.target.closest('button,[data-snext]');if(!t)return;const d=t.dataset;
  if(d.go==='story'){si=0;goU(0);setView('story')}
  else if(d.go==='course'){toCourse()}
- else if(d.go==='base'){toBase()}
- else if(d.pickcat){toPick(d.pickcat)}
- else if(d.opt==='ai'){toast('yellow','리온 추천은 준비 중이에요','지금은 직접 골라 주세요.')}
- else if(d.add){choose(PID[d.add]);render()}
+ else if(d.go==='how'){goU(0);setView('how')}
+ 
+ else if(d.opt==='ai'){toast('yellow','리온 추천은 준비 중이에요','지금은 나만의 코스로 골라 주세요.')}
+ else if(d.opt==='pick'){step=0;rcat='food';goU(1);setView('pick')}
+ else if(d.cat){rcat=d.cat;render()}
+ else if(d.add){toggle(PID[d.add]);render()}
  else if(d.more||d.open){openPlace(d.more||d.open)}
  else if(d.stamp){stampHere(d.stamp)}
  else if('card' in d){openCard()}
- else if('edit' in d){toBase()}
- else if('new' in d){sel.food=sel.cafe=null;mine=[];saveC();qLayout();toBase()}});
+ else if('edit' in d){step=0;rcat='food';goU(1);setView('pick')}
+ else if('new' in d){mine=[];saveC();goU(0);setView('how')}});
 $('pdock').addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;const d=t.dataset;
  if(view==='story'&&('snext' in d||'sprev' in d)){si=Math.max(0,Math.min(STORY.length-1,si+('snext' in d?1:-1)));goU(si);setView('story',{force:1});return}
- if('next' in d){if(step<1){step=1;setView('pick',{force:1})}else toCourse()}
- else if('back' in d){if(step>0){step=0;setView('pick',{force:1})}else toBase()}
- else if(d.go==='base')toBase();
- else if(d.go==='course')toCourse();
- else if(d.pickcat)toPick(d.pickcat)});
-function toBase(){goU(1);setView('base',{force:1})}
-function toPick(cat){step=cat==='cafe'?1:0;goU(2);setView('pick',{force:1})}
-function toCourse(msg){if(!done())return toBase();courseMsg=msg||'';goU(4);setView('course',{force:1})}
-function choose(p){if(!p||p.k!=='r'){toast('white','리온이 정해 둔 곳이에요','보고 · 걷는 곳은 코스에 늘 들어 있어요.');return false}
- sel[p.cat]=sel[p.cat]===p.id?null:p.id;mine=(sel.food||sel.cafe)?build():[];saveC();qLayout();return true}
+ if('next' in d){if(step<2){step++;goU(step+1);setView('pick',{force:1})}else toCourse()}
+ else if('back' in d){if(step>0){step--;goU(step+1);setView('pick',{force:1})}else{goU(0);setView('how')}}
+ else if(d.go==='how'){goU(0);setView('how')}});
+function toCourse(msg){if(!mine.length)return setView('how');courseMsg=msg||'';goU(4);setView('course',{force:1})}
+function toggle(p){const i=mine.indexOf(p);
+ if(i>=0)mine.splice(i,1);else if(mine.length>=MAXP){toast('white','최대 5곳까지 담을 수 있어요','다른 곳을 빼고 담아 주세요.');return false}else mine.push(p);
+ saveC();qLayout();return true}
 
 /* 내 코스 지도 */
 const MAP={w:1536,h:1280,x0:28606464,y0:13273088,z:256*2**17,R:20037508.342789244};
@@ -614,12 +590,12 @@ function drawMap(){const v=$('map');if(!v)return;const Wm=v.clientWidth,Hm=v.cli
 let sheetFor=null;
 function stampBox(sk){const on=got.has(sk),c=PAL[SGRP[sk]];
  return `<button class="stampbox${on?' got':''}" style="--c:${c}" data-stamp="${sk}" ${on?'disabled':''}><img class="px" src="img/stamp-${on?GK[SGRP[sk]].face:'white'}.png" alt=""><span><b>${on?'도장 완료!':'도착했으면 도장 찍기'}</b><small>${on?'이곳의 빛 조각을 찾았어요.':(SNAME[sk]?sName(sk)+' 어디서나 찍을 수 있어요. ':'')+'위치를 한 번 확인해요.'}</small></span></button>`}
-function placeHTML(id){const p=PID[id],gk=GK[p.k],c=pc(p.k),m=MORE[id],on=p.k==='r'&&sel[p.cat]===id;
+function placeHTML(id){const p=PID[id],gk=GK[p.k],c=pc(p.k),m=MORE[id],on=mine.includes(p);
  const ph=m?`<figure class="ph"><img src="img/place/${m.ph[0]}.webp" alt="${m.ph[1]}"><figcaption>사진: <a href="${phUrl(m.ph[3])}" target="_blank" rel="noopener">${m.ph[2]}</a></figcaption></figure>`:'';
  const txt=m?`<div class="txt"><p>${esc(m.p[0])}</p>${m.p.length>1?`<details><summary>더 읽기</summary>${m.p.slice(1).map(t=>`<p>${esc(t)}</p>`).join('')}</details>`:''}</div><div class="card tip"><b>${m.tt}</b>${m.tip.map(t=>`<p>${esc(t)}</p>`).join('')}</div>`:`<div class="txt"><p>${esc(p.d)}</p></div>`;
  const menu=p.m?`<ul class="menu">${p.m.map(x=>`<li><span>${esc(x[0])}</span><b>${esc(x[1])}</b></li>`).join('')}</ul>`:'';
  return `<span class="pill" style="--c:${c}">${gk.t}</span><h3 id="stitle">${esc(p.name)}</h3><p class="area">${esc(p.area||'동명동 · '+p.menu)}</p>${ph}${txt}${menu}
- <div class="sact">${p.k==='r'?`<button class="addbig${on?' on':''}" style="--c:${c}" data-toggle="${id}">${on?'✓ 여기로 골랐어요 (취소)':`여기로 할래요 (${p.cat==='cafe'?'카페':'밥'})`}</button>`:'<div class="fixnote">리온이 짠 코스에 늘 들어 있어요</div>'}
+ <div class="sact"><button class="addbig${on?' on':''}" style="--c:${c}" data-toggle="${id}">${on?'✓ 코스에 담았어요 (빼기)':'+ 코스에 담기'}</button>
  <div class="links sm"><a class="n" href="${nOne(p)}" target="_blank" rel="noopener">네이버 지도</a><a class="k" href="${kOne(p)}" target="_blank" rel="noopener">카카오맵</a></div>${stampBox(stampKey(p))}</div>`}
 function groupHTML(sk){const cat=sk==='dfood'?'food':'cafe',list=PL.r.filter(p=>p.cat===cat);
  return `<span class="pill" style="--c:${PAL.r}">먹고</span><h3 id="stitle">${SNAME[sk]}</h3><p class="area">동명동 ${cat==='food'?'음식점':'카페'} 아무 곳에서나 도장을 찍어요</p>
@@ -635,11 +611,11 @@ function renderSheet(top){const s=sheetFor;if(!s)return;$('sbody').innerHTML=s.t
 function closeSheet(){sheetFor=null;$('sheet').classList.remove('on');$('dim').classList.remove('on')}
 $('dim').onclick=closeSheet;$('sx').onclick=closeSheet;addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet()});
 $('sbody').onclick=e=>{const t=e.target.closest('[data-toggle]'),st=e.target.closest('[data-stamp]'),o=e.target.closest('[data-open]'),c=e.target.closest('[data-cell]');
- if(t){if(choose(PID[t.dataset.toggle])){renderSheet();refresh()}}
+ if(t){if(toggle(PID[t.dataset.toggle])){renderSheet();refresh()}}
  else if(st)stampHere(st.dataset.stamp);
  else if(o){sheetFor={t:'p',id:o.dataset.open};renderSheet(true)}
  else if(c){const k=c.dataset.cell;sheetFor=SNAME[k]?{t:'g',id:k}:{t:'p',id:k};renderSheet(true)}};
-function refresh(){if(view==='course'&&!done()){closeSheet();return toBase()}if(view==='pick'||view==='course'||view==='base'){const st=$('pv').scrollTop;render();$('pv').scrollTop=st}}
+function refresh(){if(view==='course'&&!mine.length){closeSheet();goU(0);return setView('how')}if(view==='pick'||view==='course'){const st=$('pv').scrollTop;render();$('pv').scrollTop=st}}
 
 /* 도장 찍기 */
 let busy=false;
