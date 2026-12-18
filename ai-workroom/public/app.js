@@ -75,7 +75,11 @@ function avatar(m, size = 32) {
 // ---------- 말풍선 모양 (사진에서 뽑은 색) ----------
 const COL = { o: ['#FAFAFA', '#FAFAFA', '#ECECEC', '#E6E6E6', '#E6E6E6', '#828384'], m: ['#EEF9E0', '#EEF9E0', '#D1EEAA', '#C4E992', '#C4E992', '#77926D'] };
 let gid = 0;
+// 말풍선 크기가 바뀌면(줄바꿈, 글꼴 로딩, 사이드바 열고 닫기 등) 모양을 다시 그린다
+const bubRO = new ResizeObserver(es => es.forEach(e => { const b = e.target; const w = b.offsetWidth, h = b.offsetHeight; if (b._w !== w || b._h !== h) shape(b); }));
 function shape(el) {
+  if (!el._ro) { el._ro = 1; bubRO.observe(el); }
+  el._w = el.offsetWidth; el._h = el.offsetHeight;
   const old = el.querySelector(':scope>svg.shape'); if (old) old.remove();
   const w = el.offsetWidth, h = el.offsetHeight; if (!w || !h) return;
   const k = el.dataset.k, tail = el.dataset.tail === '1', r = Math.min(h / 2, 18);
@@ -90,6 +94,7 @@ function shape(el) {
   el.insertAdjacentHTML('afterbegin', `<svg class="shape" width="${w}" height="${h}" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="${h}" gradientUnits="userSpaceOnUse">${stops}</linearGradient></defs><path${flip} d="${d}" fill="url(#${id})" stroke="${c[5]}" stroke-width="1"/></svg>`);
 }
 const shapeAll = root => root.querySelectorAll('.bub').forEach(shape);
+if (document.fonts) document.fonts.ready.then(() => shapeAll(document));
 let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => shapeAll(document), 120); });
 
 // ---------- 글 꾸미기 ----------
