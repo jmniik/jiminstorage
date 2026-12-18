@@ -5,6 +5,7 @@ const P = {
   pencil: 'M4 20h4L18.5 9.5a2.8 2.8 0 0 0-4-4L4 16v4zM13.5 6.5l4 4',
   search: 'M10 17a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM21 21l-6-6',
   drawer: 'M3 4h18v4H3zM5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8M10 12h4',
+  chip: 'M6 6h12v12H6zM10 10h4v4h-4zM9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4',
   film: 'M4 4h16v16H4zM8 4v16M16 4v16M4 9h4M4 15h4M16 9h4M16 15h4',
   eye: 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
   code: 'M8 7l-5 5 5 5M16 7l5 5-5 5',
@@ -245,6 +246,8 @@ function renderHeader() {
   const cb = $('#collabBtn');
   cb.classList.toggle('on', !!(r && r.collab));
   cb.dataset.tip = r && r.collab ? '협업 모드 켜짐' : '협업 모드 꺼짐 (AI마다 1:1 대화)';
+  const mb = $('#modelBtn'), picked = r ? r.members.filter(id => (r.models || {})[id]).length : 0;
+  mb.classList.toggle('on', !!picked); mb.dataset.tip = picked ? '모델: ' + r.members.filter(id => (r.models || {})[id]).map(id => r.models[id].name).join(', ') : '모델 고르기';
   $('#tools').style.visibility = r ? 'visible' : 'hidden';
 }
 function bubbleHTML(m, k, tail) {
@@ -295,6 +298,7 @@ function renderMsgs(keepScroll) {
       col += `<div class="line" data-mid="${x.id}">${bubbleHTML(x, me ? 'm' : 'o', j === 0)}${last ? `<span class="tm">${hhmm(x.ts)}</span>` : ''}${acts}</div>`;
       const meta = [];
       if (x.board) meta.push('보드에 추가됨');
+      if (x.model) meta.push(esc(x.model));
       if (x.tokens) meta.push(`약 ${fmtNum(x.tokens)} 토큰`);
       if (x.status === 'stopped') meta.push('멈춤');
       if (x.status === 'error') meta.push('실패');
@@ -592,6 +596,22 @@ const actions = {
     p.querySelector('[data-ok]').onclick = ok;
     p.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing && e.target.tagName === 'INPUT') ok(); });
   },
+  async models(el) {
+    const r = room(); if (!r) return;
+    let all; try { all = await api('/api/models'); } catch (e) { return toast(e.message); }
+    if (room() !== r && S.cur !== r.id) return;
+    const ms = r.members.map(member).filter(Boolean);
+    const p = pop(`<h3>${ic('chip', 17)}이 톡방에서 쓸 모델</h3><p>이 톡방에만 적용돼요. 가벼울수록 빠르고 한도를 덜 써요. 평소용으로 쓰다가 답이 아쉬우면 똑똑한 걸로 올려 보세요.</p>${ms.map(m => {
+      const cur = ((r.models || {})[m.id] || {}).id || '', l = all[m.id] || [], old = l.filter(x => x.old);
+      const opt = x => `<option value="${esc(x.id)}"${x.id === cur ? ' selected' : ''}>${x.note ? esc(x.note) + ' · ' : ''}${esc(x.name)}</option>`;
+      return `<label class="mdl">${avatar(m, 22)}<b>${esc(m.name)}</b>${l.length ? `<select data-m="${m.id}"><option value="">기본${m.kind === 'claude' ? ' (Opus)' : ''}</option>${l.filter(x => !x.old).map(opt).join('')}${old.length ? `<optgroup label="예전 모델">${old.map(opt).join('')}</optgroup>` : ''}</select>` : '<span class="pmuted">고를 수 있는 모델이 없어요</span>'}</label>`;
+    }).join('')}<div class="btns"><button class="btn" data-x>취소</button><button class="btn pri" data-ok>저장</button></div>`, el, { alignRight: true });
+    p.querySelector('[data-x]').onclick = closePop;
+    p.querySelector('[data-ok]').onclick = async () => {
+      const models = {}; p.querySelectorAll('select').forEach(s => { models[s.dataset.m] = s.value; });
+      try { await api(`/api/rooms/${r.id}`, { method: 'PATCH', body: { models } }); closePop(); toast('모델을 저장했어요. 다음 답부터 적용돼요'); } catch (e) { toast(e.message); }
+    };
+  },
   addLink(el) {
     const r = room(); if (!r) return;
     const ph = { folder: 'C:\\Users\\...\\폴더 (전체 경로)', github: 'github.com/이름/저장소', notion: 'Notion 페이지 주소' };
@@ -780,6 +800,7 @@ function connect() {
 (async function init() {
   if (document.readyState === 'loading') await new Promise(r => document.addEventListener('DOMContentLoaded', r, { once: true })); // calendar.js까지 불러온 뒤 시작
   if (localStorage.getItem('collapsed')) $('#app').classList.add('collapsed');
+  $('#modelBtn').innerHTML = ic('chip', 18);
   $('#input').addEventListener('input', () => { autosize(); mentionCheck(); updateTo(); });
   $('#input').addEventListener('click', mentionCheck);
   $('#input').addEventListener('blur', () => setTimeout(mentionClose, 150));

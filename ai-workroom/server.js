@@ -13,9 +13,9 @@ const { pipeline } = require('stream/promises');
 const PORT = +process.env.WORKROOM_PORT || 4517;
 const HOST = '127.0.0.1';
 const PUB = path.join(__dirname, 'public');
-// 대화·보드·캘린더는 바탕화면의 ai-workroom-data (이 저장소 폴더 바로 옆)
-const DATA = process.env.WORKROOM_DATA || path.resolve(__dirname, '..', '..', 'ai-workroom-data');
-// 접속 키, 받아온 자료 사본, 임시 파일은 클라우드(OneDrive)에 올라가지 않게 PC 안에만 둔다
+// 대화·보드·캘린더는 사용자 폴더의 ai-workroom-data (바탕화면에는 바로가기만 둔다. 바탕화면은 OneDrive에 올라감)
+const DATA = process.env.WORKROOM_DATA || path.join(os.homedir(), 'ai-workroom-data');
+// 접속 키, 받아온 자료 사본, 임시 파일
 const LOCAL = process.env.WORKROOM_DATA ? DATA : path.join(os.homedir(), '.ai-workroom');
 const linkedDir = (...a) => path.join(LOCAL, 'linked', ...a);
 const NPM = path.join(process.env.APPDATA || '', 'npm', 'node_modules');
@@ -155,6 +155,33 @@ function run(bin, args, { cwd, input, timeout = 300000, onSpawn, shell = false }
 }
 const firstJSON = s => { const i = s.indexOf('{'); if (i < 0) return null; try { return JSON.parse(s.slice(i)); } catch { return null; } };
 
+// 고를 수 있는 모델 목록. Claude Fable은 추가 결제가 필요해서 뺐다(2026-12-19 확인). GPT는 Codex가 PC에 저장해 둔 목록, Gemini는 "agy models"에서 읽는다.
+const CLAUDE_MODELS = [['haiku', 'Haiku', '가벼움'], ['sonnet', 'Sonnet', '평소용'], ['opus', 'Opus', '똑똑함']].map(([id, name, note]) => ({ id, name, note }));
+// GPT: 이름 끝(luna·sol·astra·terra)이 종류, 앞 숫자가 버전. 종류마다 최신만 위에 두고 나머지는 "예전 모델"로 내린다.
+const GPT_KIND = { luna: [0, '가벼움'], sol: [1, '평소용'], astra: [2, '똑똑함'], terra: [3, '이미지 이해'] };
+function sortGpt(list) {
+  const x = list.map(m => { const [, ver, kind] = /^gpt-([\d.]+)-(\w+)$/.exec(m.id) || []; const [a, b = 0] = (ver || '0').split('.').map(Number); return { m, kind, ver: a * 1000 + b, k: GPT_KIND[kind] }; });
+  const old = y => !!y.k && x.some(z => z.kind === y.kind && z.ver > y.ver);
+  return x.sort((p, q) => old(p) - old(q) || (old(p) ? q.ver - p.ver : 0) || (p.k ? p.k[0] : 9) - (q.k ? q.k[0] : 9)).map(y => ({ ...y.m, note: y.k ? y.k[1] : '', old: old(y) }));
+}
+const AGY_LEVEL = { low: [0, '가벼움'], medium: [1, '평소용'], high: [2, '똑똑함'], xhigh: [3, '제일 오래 생각함'] };
+const agyLevel = id => AGY_LEVEL[id.split('-').pop()] || [9, ''];
+let agyModels = { at: 0, list: [] };
+async function modelList(m) {
+  if (m.kind === 'claude') return CLAUDE_MODELS;
+  if (m.kind === 'codex') {
+    try { return sortGpt(JSON.parse(fs.readFileSync(path.join(os.homedir(), '.codex', 'models_cache.json'), 'utf8')).models.filter(x => x.slug && x.visibility !== 'hide').map(x => ({ id: x.slug, name: x.display_name || x.slug }))); } catch { return []; }
+  }
+  if (m.kind === 'gemini') {
+    if (!agyModels.list.length || Date.now() - agyModels.at > 3600e3) {
+      const r = await run(cliSpec('gemini').bin, ['models'], { timeout: 30000 });
+      const list = r.out.split(/\r?\n/).map(l => l.split('\t')).filter(a => a.length > 1 && /^[\w.-]+$/.test(a[0])).map(a => ({ id: a[0], name: a[1].trim(), note: agyLevel(a[0])[1] })).sort((p, q) => agyLevel(p.id)[0] - agyLevel(q.id)[0]);
+      if (list.length) agyModels = { at: Date.now(), list };
+    }
+    return agyModels.list;
+  }
+  return [];
+}
 async function askAI(m, sys, prompt, o = {}) {
   const imgs = o.images || [];
   const spec = cliSpec(m.kind);
@@ -166,7 +193,7 @@ async function askAI(m, sys, prompt, o = {}) {
     const dirs = o.readDirs || [];
     // 연결 자료가 있으면 읽기 도구(Read·Glob·Grep)만 켜고 그 폴더만 열어준다
     const tools = dirs.length ? 'Read,Glob,Grep' : (imgs.length ? 'Read' : '');
-    const args = ['-p', '--output-format', 'stream-json', '--verbose', '--no-session-persistence', '--strict-mcp-config', '--tools', tools, ...dirs.flatMap(d => ['--add-dir', d]), '--system-prompt-file', sysFile];
+    const args = ['-p', '--output-format', 'stream-json', '--verbose', '--no-session-persistence', '--strict-mcp-config', '--tools', tools, ...dirs.flatMap(d => ['--add-dir', d]), ...(o.model ? ['--model', o.model] : []), '--system-prompt-file', sysFile];
     const body = prompt + (imgs.length ? '\n\n[첨부 이미지] ' + imgs.map(f => './' + f).join(', ') + ' (Read 도구로 열어서 봐)' : '');
     r = await run(spec.bin, args, { cwd: o.cwd, input: body, onSpawn: o.onSpawn });
     fs.rmSync(sysFile, { force: true });
@@ -185,7 +212,7 @@ async function askAI(m, sys, prompt, o = {}) {
   } else if (m.kind === 'codex') {
     const t0 = Date.now() - 2000;
     const args = [...spec.pre, 'exec', '--skip-git-repo-check', '-s', 'read-only', '-C', o.cwd, '--json', '--color', 'never',
-      ...imgs.flatMap(f => ['-i', path.join(o.cwd, f)]), '-'];
+      ...(o.model ? ['-m', o.model] : []), ...imgs.flatMap(f => ['-i', path.join(o.cwd, f)]), '-'];
     r = await run(spec.bin, args, { cwd: o.cwd, input: sys + '\n\n' + prompt, onSpawn: o.onSpawn });
     for (const line of r.out.split(/\r?\n/)) {
       let e; try { e = JSON.parse(line); } catch { continue; }
@@ -198,7 +225,7 @@ async function askAI(m, sys, prompt, o = {}) {
   } else if (m.kind === 'gemini') {
     // 긴 내용은 표준입력(stream-json 한 줄)으로 넘긴다. 도구 승인은 기본값(요청만, 실행은 안 됨)이라 파일을 고치지 못한다.
     const body = sys + '\n\n' + prompt + (imgs.length ? '\n\n[첨부 이미지] ' + imgs.map(f => path.join(o.cwd, f)).join(', ') + ' (파일을 열어서 봐)' : '');
-    const args = ['--input-format', 'stream-json', '--output-format', 'stream-json'];
+    const args = ['--input-format', 'stream-json', '--output-format', 'stream-json', ...(o.model ? ['--model', o.model] : [])];
     r = await run(spec.bin, args, { cwd: o.cwd, input: JSON.stringify({ event: 'user', message: { content: body } }) + '\n', onSpawn: o.onSpawn });
     for (const line of r.out.split(/\r?\n/)) {
       let e; try { e = JSON.parse(line); } catch { continue; }
@@ -485,9 +512,10 @@ async function answer(room, um, only, st) {
       }
       broadcast({ type: 'typing', roomId: room.id, ai: m.id, on: true });
       const { sys, prompt } = buildPrompt(room, m, um, new Set(st.queue.map(q => q.um.id)));
-      const res = await askAI(m, sys, prompt, { cwd: filesDir(room.id), images: imgs, readDirs, onSpawn: p => st.proc = p });
+      const pick = (room.models || {})[m.id]; // 이 톡방에서 고른 모델 (없으면 각 프로그램의 기본 모델)
+      const res = await askAI(m, sys, prompt, { model: pick && pick.id, cwd: filesDir(room.id), images: imgs, readDirs, onSpawn: p => st.proc = p });
       broadcast({ type: 'typing', roomId: room.id, ai: m.id, on: false });
-      const msg = { id: uid(), ts: Date.now(), role: 'ai', ai: m.id, text: res.text, ...quote() };
+      const msg = { id: uid(), ts: Date.now(), role: 'ai', ai: m.id, text: res.text, ...(pick ? { model: pick.name } : {}), ...quote() };
       if (res.stopped || st.stop) { msg.status = 'stopped'; msg.text = res.text || '(멈춤)'; }
       else if (res.error) {
         msg.status = 'error'; msg.text = res.error.slice(0, 800);
@@ -645,6 +673,10 @@ async function api(req, res, u) {
     if (seg[1] && M === 'DELETE') { const p = posts.find(x => x.id === seg[1]); if (p) { posts = posts.filter(x => x !== p); drop(p.files); savePosts(); } return send(res, 200, { ok: true }); }
     return send(res, 404, { error: 'not found' });
   }
+  if (seg[0] === 'models' && M === 'GET') {
+    const out = {}; await Promise.all(config.members.map(async m => { out[m.id] = await modelList(m).catch(() => []); }));
+    return send(res, 200, out);
+  }
   // 노션 바로가기: 내가 눌러서 여는 주소 목록. AI에게는 전달하지 않는다.
   if (seg[0] === 'shortcuts') {
     config.shortcuts = config.shortcuts || [];
@@ -737,6 +769,17 @@ async function api(req, res, u) {
       const b = await readJSONBody(req);
       if (typeof b.name === 'string' && b.name.trim()) room.name = b.name.trim().slice(0, 40);
       if (typeof b.collab === 'boolean') room.collab = b.collab;
+      if (b.models && typeof b.models === 'object') {
+        const next = { ...room.models };
+        for (const mid in b.models) {
+          const m = memberById(mid); if (!m) continue;
+          if (!b.models[mid]) { delete next[mid]; continue; }
+          const x = (await modelList(m)).find(y => y.id === b.models[mid]);
+          if (!x) return send(res, 400, { error: m.name + '에 없는 모델이에요' });
+          next[mid] = { id: x.id, name: x.name };
+        }
+        room.models = next;
+      }
       if (Array.isArray(b.members)) room.members = b.members.filter(memberById);
       saveRooms(); broadcast({ type: 'rooms' }); return send(res, 200, room);
     }
