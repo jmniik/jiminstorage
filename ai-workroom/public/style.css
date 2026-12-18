@@ -160,7 +160,7 @@ mark.cur{background:#EF9F27}
 .typing-label{font-size:11px;color:var(--chat-sub);white-space:nowrap}
 
 /* 입력 */
-.composer{padding:0 14px 14px}
+.composer{padding:0 14px 14px;position:relative}
 .replybar{display:none;align-items:center;gap:6px;background:var(--panel);border:1px solid var(--line2);border-bottom:0;border-radius:14px 14px 0 0;padding:6px 12px;font-size:12px;color:var(--sub);white-space:nowrap;overflow:hidden}
 .replybar.show{display:flex}
 .replybar .q{overflow:hidden;text-overflow:ellipsis;flex:1}
@@ -229,3 +229,14 @@ mark.cur{background:#EF9F27}
 .box .tip:hover::after{top:auto;bottom:calc(100% + 6px)}
 
 .pvlist{display:flex;flex-direction:column;max-height:300px;overflow:auto;margin:6px 0}.pvlist button{display:flex;align-items:center;gap:8px;padding:7px 8px;border-radius:8px;text-align:left;font-size:13px;color:var(--text)}.pvlist button:hover{background:var(--hover)}.pvlist span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mentionpop{display:none;position:absolute;left:14px;bottom:calc(100% - 6px);min-width:220px;max-width:300px;background:var(--panel);border:1px solid var(--line2);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.12);padding:4px;z-index:20}
+.mentionpop.show{display:block}
+.mentionpop .mp-h{font-size:11px;color:var(--muted);padding:4px 8px 2px}
+.mentionpop button{display:flex;align-items:center;gap:8px;width:100%;padding:6px 8px;border-radius:8px;text-align:left;font-size:13.5px;color:var(--text)}
+.mentionpop button span{color:var(--muted);font-size:12px;margin-left:auto;padding-left:10px;white-space:nowrap}
+.mentionpop button.on,.mentionpop button:hover{background:var(--hover)}
+.tobar{display:none;align-items:center;gap:4px;padding:0 6px 6px;font-size:12px;color:var(--sub)}
+.tobar.show{display:flex}
+.tobar span{margin-left:3px}
+.ment{color:#1E6FD9;font-weight:600}
+.me .ment,.grp.me .ment{color:#2F6B1F}

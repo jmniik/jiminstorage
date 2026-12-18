@@ -112,12 +112,61 @@ function openPreview(o) {
 function closePreview() { PV = null; $('#app').classList.remove('pv'); const f = $('#pvFrame'); f.removeAttribute('srcdoc'); f.src = 'about:blank'; setTimeout(() => shapeAll(document), 60); }
 const isHtmlFile = f => /\.html?$/i.test(f);
 
+// ---------- @부르기 ----------
+const roomMs = () => { const r = room(); return r ? r.members.map(member).filter(Boolean) : []; };
+const keysOf = m => [m.name, m.id, ...(m.aliases || [])].map(x => String(x).toLowerCase());
+// 서버와 같은 규칙: 글 안에 "@이름"이 있으면 그 AI만 답한다
+const mentioned = text => { const low = String(text).toLowerCase(); return roomMs().filter(m => keysOf(m).some(k => low.includes('@' + k))); };
+function mentionHL(s) {
+  const names = (S.config ? S.config.members : []).flatMap(m => [m.name, m.id, ...(m.aliases || [])]).filter(Boolean).map(esc).sort((a, b) => b.length - a.length);
+  if (!names.length) return s;
+  const re = new RegExp('@(' + names.map(n => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')', 'gi');
+  return s.replace(re, '<span class="ment">$&</span>');
+}
+const MT = { on: false, list: [], i: 0, start: 0 };
+function mentionCheck() {
+  const t = ta(), pos = t.selectionStart, before = t.value.slice(0, pos);
+  const mt = before.match(/(^|\s)@([^\s@]*)$/);
+  if (!mt) return mentionClose();
+  const q = mt[2].toLowerCase();
+  MT.list = roomMs().filter(m => keysOf(m).some(k => k.startsWith(q)));
+  if (!MT.list.length) return mentionClose();
+  MT.on = true; MT.start = pos - mt[2].length - 1; MT.i = Math.min(MT.i, MT.list.length - 1);
+  const r = room();
+  $('#mentionPop').innerHTML = '<div class="mp-h">한 명만 부르기</div>' + MT.list.map((m, i) => `<button class="${i === MT.i ? 'on' : ''}" data-mi="${i}">${avatar(m, 22)}<b>${esc(m.name)}</b><span>${esc((r.roles || {})[m.id] || '')}</span></button>`).join('');
+  $('#mentionPop').classList.add('show');
+}
+function mentionClose() { MT.on = false; MT.i = 0; $('#mentionPop').classList.remove('show'); }
+function mentionPick(i) {
+  const m = MT.list[i]; if (!m) return;
+  const t = ta(), pos = t.selectionStart;
+  t.value = t.value.slice(0, MT.start) + '@' + m.name + ' ' + t.value.slice(pos);
+  const c = MT.start + m.name.length + 2; t.setSelectionRange(c, c); t.focus();
+  mentionClose(); updateTo(); autosize();
+}
+function mentionKey(e) {
+  if (!MT.on) return false;
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { MT.i = (MT.i + (e.key === 'ArrowDown' ? 1 : -1) + MT.list.length) % MT.list.length; mentionCheck(); }
+  else if ((e.key === 'Enter' || e.key === 'Tab') && !e.isComposing) mentionPick(MT.i);
+  else if (e.key === 'Escape') mentionClose();
+  else return false;
+  e.preventDefault(); e.stopPropagation(); return true;
+}
+// 입력창 위에 "누구한테 가는지" 표시
+function updateTo() {
+  const b = $('#toBar'), ms = mentioned(ta().value);
+  if (!ms.length) { b.classList.remove('show'); return; }
+  b.innerHTML = `${ms.map(m => avatar(m, 18)).join('')}<span><b>${ms.map(m => esc(m.name)).join(', ')}</b>${ms.length < roomMs().length ? '만' : ''} 답해요</span>`;
+  b.classList.add('show');
+}
+
 // ---------- 글 꾸미기 ----------
 function fmt(text) {
   const parts = String(text).split(/```/);
   return parts.map((p, i) => {
     if (i % 2) { const nl = p.indexOf('\n'); const lang = nl >= 0 ? p.slice(0, nl).trim() : ''; const code = nl >= 0 && /^[\w+#.-]*$/.test(lang) ? p.slice(nl + 1) : p; const isHtml = /^(html?|svg)$/i.test(lang) || /^\s*(<!doctype html|<html|<svg)/i.test(code); return `<pre><code>${esc(code.replace(/\n$/, ''))}</code></pre>` + (isHtml ? `<button class="pvbtn" data-act="pvCode" data-i="${PVCODE.push(code) - 1}">${ic('eye', 14)}미리보기</button>` : ''); }
     let s = esc(p);
+    s = mentionHL(s);
     s = s.replace(/`([^`\n]+)`/g, '<code>$1</code>').replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>');
     s = s.replace(/(https?:\/\/[^\s<]+[^\s<.,)])/g, '<a href="$1" target="_blank" rel="noopener">$1</a>');
     return s;
@@ -310,7 +359,7 @@ async function sendMsg() {
   if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission();
   try {
     await api(`/api/rooms/${r.id}/send`, { body: { text, replyTo: S.reply && S.reply.id, files: S.files.map(f => f.name) } });
-    ta().value = ''; autosize(); S.files = []; renderChips(); S.reply = null; updateReply();
+    ta().value = ''; autosize(); updateTo(); S.files = []; renderChips(); S.reply = null; updateReply();
   } catch (e) { toast(e.message); }
 }
 
@@ -706,8 +755,12 @@ function connect() {
 // ---------- 시작 ----------
 (async function init() {
   if (localStorage.getItem('collapsed')) $('#app').classList.add('collapsed');
-  $('#input').addEventListener('input', autosize);
+  $('#input').addEventListener('input', () => { autosize(); mentionCheck(); updateTo(); });
+  $('#input').addEventListener('click', mentionCheck);
+  $('#input').addEventListener('blur', () => setTimeout(mentionClose, 150));
+  $('#mentionPop').addEventListener('mousedown', e => { const b = e.target.closest('[data-mi]'); if (b) { e.preventDefault(); mentionPick(+b.dataset.mi); } });
   $('#input').addEventListener('keydown', e => {
+    if (mentionKey(e)) return;
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); sendMsg(); }
   });
   $('#input').addEventListener('paste', e => { const fs = [...(e.clipboardData?.files || [])]; if (fs.length) { e.preventDefault(); addFiles(fs); } });
