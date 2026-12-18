@@ -116,6 +116,14 @@
         "C:/Users/LGPC/AppData/Local/AXC_team5/조정민/26.12.17/mobile_merged"
       ],
       "port": 8779
+    },
+    {
+      "name": "relight-merged",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "relight-merged/serve.py"
+      ],
+      "port": 8780
     }
   ]
 }
