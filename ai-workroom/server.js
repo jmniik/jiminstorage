@@ -592,6 +592,20 @@ async function api(req, res, u) {
     if (b.goals) for (const k in b.goals) { const g = b.goals[k]; if (g && +g.limit > 0) config.goals[k] = { unit: g.unit === 'calls' ? 'calls' : 'tokens', limit: +g.limit }; }
     saveConfig(); broadcast({ type: 'config' }); return send(res, 200, config);
   }
+  // 노션 바로가기: 내가 눌러서 여는 주소 목록. AI에게는 전달하지 않는다.
+  if (seg[0] === 'shortcuts') {
+    config.shortcuts = config.shortcuts || [];
+    if (M === 'POST') {
+      const b = await readJSONBody(req);
+      let url; try { url = new URL(String(b.url || '').trim()); } catch { }
+      if (!url || url.protocol !== 'https:' || !/(^|\.)notion\.(so|site|com)$/.test(url.hostname)) return send(res, 400, { error: '노션 페이지 주소를 넣어 주세요 (https://www.notion.so/...)' });
+      const name = String(b.name || '').trim().slice(0, 40); if (!name) return send(res, 400, { error: '이름을 적어 주세요' });
+      const old = config.shortcuts.find(x => x.id === b.id);
+      if (old) Object.assign(old, { name, url: url.href }); else config.shortcuts.push({ id: uid(), name, url: url.href });
+    } else if (M === 'DELETE') config.shortcuts = config.shortcuts.filter(x => x.id !== seg[1]);
+    else return send(res, 405, { error: 'method' });
+    saveConfig(); broadcast({ type: 'config' }); return send(res, 200, config.shortcuts);
+  }
   if (seg[0] === 'status' && M === 'POST') { await checkStatus(); return send(res, 200, status); }
   if (seg[0] === 'profile' && seg[1] === 'avatar' && M === 'POST') {
     const ext = (u.searchParams.get('ext') || 'png').replace(/[^a-z]/gi, '').slice(0, 5) || 'png';

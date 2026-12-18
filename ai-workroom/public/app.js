@@ -212,7 +212,9 @@ function renderSide() {
       : '<div class="lab">서랍</div><div class="item dim">톡방을 먼저 골라 주세요</div>';
   } else if (S.view === 'link') {
     const acct = (svc, n) => { const st = (S.conns || {})[svc] || {}; return `<div class="item" data-act="connAcct" data-id="${svc}">${SLOGO(svc)}${n}<span class="r">${st.on ? '키 있음' : (svc === 'github' ? '키 없음' : '키 필요')}</span></div>`; };
-    h = `<div class="lab">계정</div>` + acct('github', 'GitHub') + acct('notion', 'Notion');
+    h = `<div class="lab">노션 바로가기</div>` + (c.shortcuts || []).map(x => `<div class="item" data-act="openShortcut" data-id="${x.id}" title="새 창으로 열기">${SLOGO('notion')}<span class="nm">${esc(x.name)}</span><span class="r"><button class="ibtn" data-act="editShortcut" data-id="${x.id}" aria-label="${esc(x.name)} 고치기" style="width:24px;height:24px">${ic('pencil', 13)}</button></span></div>`).join('')
+      + `<div class="item dim" data-act="editShortcut">${ic('plus', 16)}노션 페이지 추가</div>`
+      + `<div class="lab">AI가 읽는 계정</div>` + acct('github', 'GitHub') + acct('notion', 'Notion');
     if (r) {
       h += `<div class="lab">이 톡방에 연결한 자료</div>` + (r.links || []).map(x => `<div class="item" data-act="linkMenu" data-id="${x.id}">${LINK_IC[x.type]}<span class="nm">${esc(x.label || x.value)}</span><span class="r">${x.error ? `<span class="err">${ic('x', 14)}</span>` : ''}</span></div>`).join('')
         + `<div class="item dim" data-act="addLink">${ic('plus', 16)}자료 연결 (폴더 · GitHub · Notion)</div>`;
@@ -571,6 +573,17 @@ const actions = {
       closePop(); toast('확인 중…');
       try { S.conns = await api('/api/connections', { body: { service: svc, token } }); renderSide(); toast('연결했어요'); } catch (e) { toast(e.message); }
     };
+  },
+  openShortcut(el, id) { const x = (S.config.shortcuts || []).find(y => y.id === id); if (x) window.open(x.url, '_blank', 'noopener'); },
+  editShortcut(el, id) {
+    const x = (S.config.shortcuts || []).find(y => y.id === id) || { name: '', url: '' };
+    const p = pop(`<h3>${SLOGO('notion')}노션 바로가기</h3><label>이름</label><input type="text" data-n value="${esc(x.name)}" placeholder="콘텐츠 계획"><label>페이지 주소</label><input type="text" data-u value="${esc(x.url)}" placeholder="https://www.notion.so/..."><div class="btns">${x.id ? '<button class="btn dan" data-del>지우기</button>' : ''}<button class="btn" data-x>취소</button><button class="btn pri" data-ok>저장</button></div>`, el);
+    p.querySelector('[data-n]').focus();
+    p.querySelector('[data-x]').onclick = closePop;
+    const dl = p.querySelector('[data-del]'); if (dl) dl.onclick = async () => { closePop(); try { await api(`/api/shortcuts/${x.id}`, { method: 'DELETE' }); } catch (e) { toast(e.message); } };
+    const ok = async () => { try { await api('/api/shortcuts', { body: { id: x.id, name: p.querySelector('[data-n]').value, url: p.querySelector('[data-u]').value } }); closePop(); } catch (e) { toast(e.message); } };
+    p.querySelector('[data-ok]').onclick = ok;
+    p.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing && e.target.tagName === 'INPUT') ok(); });
   },
   addLink(el) {
     const r = room(); if (!r) return;
