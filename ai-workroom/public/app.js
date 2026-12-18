@@ -5,6 +5,8 @@ const P = {
   pencil: 'M4 20h4L18.5 9.5a2.8 2.8 0 0 0-4-4L4 16v4zM13.5 6.5l4 4',
   search: 'M10 17a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM21 21l-6-6',
   drawer: 'M3 4h18v4H3zM5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8M10 12h4',
+  eye: 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
+  code: 'M8 7l-5 5 5 5M16 7l5 5-5 5',
   users: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM3 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2M16 3.13a4 4 0 0 1 0 7.75M21 21v-2a4 4 0 0 0-3-3.85',
   send: 'M10 14 21 3M21 3l-6.5 18a.55.55 0 0 1-1 0L10 14l-7-3.5a.55.55 0 0 1 0-1L21 3',
   reply: 'M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11',
@@ -97,11 +99,24 @@ const shapeAll = root => root.querySelectorAll('.bub').forEach(shape);
 if (document.fonts) document.fonts.ready.then(() => shapeAll(document));
 let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => shapeAll(document), 120); });
 
+// ---------- HTML 미리보기 (오른쪽 패널) ----------
+const PVCODE = [];
+let PV = null; // { title, url } 또는 { title, code }
+function openPreview(o) {
+  PV = o; $('#pvTitle').textContent = o.title || '미리보기';
+  const f = $('#pvFrame');
+  if (o.code != null) { f.removeAttribute('src'); f.srcdoc = o.code; } else { f.removeAttribute('srcdoc'); f.src = o.url; }
+  $('#app').classList.add('pv'); $('#drawer').classList.remove('show'); closePop();
+  setTimeout(() => shapeAll(document), 60);
+}
+function closePreview() { PV = null; $('#app').classList.remove('pv'); const f = $('#pvFrame'); f.removeAttribute('srcdoc'); f.src = 'about:blank'; setTimeout(() => shapeAll(document), 60); }
+const isHtmlFile = f => /\.html?$/i.test(f);
+
 // ---------- 글 꾸미기 ----------
 function fmt(text) {
   const parts = String(text).split(/```/);
   return parts.map((p, i) => {
-    if (i % 2) { const nl = p.indexOf('\n'); const code = nl >= 0 && /^[\w+#.-]*$/.test(p.slice(0, nl).trim()) ? p.slice(nl + 1) : p; return `<pre><code>${esc(code.replace(/\n$/, ''))}</code></pre>`; }
+    if (i % 2) { const nl = p.indexOf('\n'); const lang = nl >= 0 ? p.slice(0, nl).trim() : ''; const code = nl >= 0 && /^[\w+#.-]*$/.test(lang) ? p.slice(nl + 1) : p; const isHtml = /^(html?|svg)$/i.test(lang) || /^\s*(<!doctype html|<html|<svg)/i.test(code); return `<pre><code>${esc(code.replace(/\n$/, ''))}</code></pre>` + (isHtml ? `<button class="pvbtn" data-act="pvCode" data-i="${PVCODE.push(code) - 1}">${ic('eye', 14)}미리보기</button>` : ''); }
     let s = esc(p);
     s = s.replace(/`([^`\n]+)`/g, '<code>$1</code>').replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>');
     s = s.replace(/(https?:\/\/[^\s<]+[^\s<.,)])/g, '<a href="$1" target="_blank" rel="noopener">$1</a>');
@@ -344,7 +359,7 @@ async function renderDrawer() {
     b.innerHTML = im.length ? `<div class="grid">${im.map(x => `<img src="/files/${r.id}/${encodeURIComponent(x.f)}" data-view alt="">`).join('')}</div>` : '<div class="dempty">공유된 사진이 없어요</div>';
   } else if (S.drawerTab === 'file') {
     const fl = files.filter(x => !/\.(png|jpe?g|gif|webp)$/i.test(x.f)).reverse();
-    b.innerHTML = fl.length ? fl.map(x => `<a class="drow" href="/files/${r.id}/${encodeURIComponent(x.f)}" target="_blank">${ic('file', 16)}<span>${esc(x.f.replace(/^[0-9a-f]{8}-/, ''))}</span></a>`).join('') : '<div class="dempty">공유된 파일이 없어요</div>';
+    b.innerHTML = fl.length ? fl.map(x => `<a class="drow" href="/files/${r.id}/${encodeURIComponent(x.f)}" target="_blank"${isHtmlFile(x.f) ? ` data-act="pvFile" data-f="${esc(x.f)}"` : ''}>${ic(isHtmlFile(x.f) ? 'eye' : 'file', 16)}<span>${esc(x.f.replace(/^[0-9a-f]{8}-/, ''))}</span></a>`).join('') : '<div class="dempty">공유된 파일이 없어요</div>';
   } else if (S.drawerTab === 'link') {
     const ls = [...new Set(S.msgs.flatMap(m => (m.text.match(/https?:\/\/[^\s<>"')]+/g) || [])))].reverse();
     b.innerHTML = ls.length ? ls.map(l => `<a class="drow" href="${esc(l)}" target="_blank" rel="noopener">${ic('link', 16)}<span>${esc(l)}</span></a>`).join('') : '<div class="dempty">공유된 링크가 없어요</div>';
@@ -521,7 +536,8 @@ const actions = {
   linkMenu(el, id) {
     const r = room(); const x = (r.links || []).find(y => y.id === id); if (!x) return;
     const when = x.syncedAt ? new Date(x.syncedAt).toLocaleString('ko-KR') : '';
-    const p = pop(`<div class="note"><b style="color:var(--text)">${esc(x.label || x.value)}</b><br>${x.error ? '<span style="color:var(--danger)">' + esc(x.error) + '</span>' : (x.type === 'folder' ? esc(x.value) : `${x.count ?? 0}개 파일 · ${esc(when)} 받음`)}</div>${x.type !== 'folder' ? `<button data-a="sync">${ic('refresh', 16)}지금 새로 받기</button>` : ''}<button data-a="del" style="color:var(--danger)">${ic('trash', 16)}연결 끊기</button>`, el, { menu: true });
+    const p = pop(`<div class="note"><b style="color:var(--text)">${esc(x.label || x.value)}</b><br>${x.error ? '<span style="color:var(--danger)">' + esc(x.error) + '</span>' : (x.type === 'folder' ? esc(x.value) : `${x.count ?? 0}개 파일 · ${esc(when)} 받음`)}</div>${!x.error ? `<button data-a="html">${ic('eye', 16)}HTML 파일 미리보기</button>` : ''}${x.type !== 'folder' ? `<button data-a="sync">${ic('refresh', 16)}지금 새로 받기</button>` : ''}<button data-a="del" style="color:var(--danger)">${ic('trash', 16)}연결 끊기</button>`, el, { menu: true });
+    const hb = p.querySelector('[data-a=html]'); if (hb) hb.onclick = () => actions.linkHtml(el, r, x);
     const sy = p.querySelector('[data-a=sync]'); if (sy) sy.onclick = async () => { closePop(); toast('받아오는 중…'); try { await api(`/api/rooms/${r.id}/links/${id}/sync`, { body: {} }); toast('새로 받았어요'); } catch (e) { toast(e.message); } };
     p.querySelector('[data-a=del]').onclick = async () => { closePop(); await api(`/api/rooms/${r.id}/links/${id}`, { method: 'DELETE' }); };
   },
@@ -619,6 +635,20 @@ const actions = {
     p.querySelector('[data-ok]').onclick = async () => { const goals = {}; p.querySelectorAll('[data-g]').forEach(i => goals[i.dataset.g] = { unit: i.dataset.u, limit: +i.value }); closePop(); await api('/api/config', { body: { goals } }); };
   },
   openArchive(el) { openMemo({ kind: 'archive', roomId: S.cur, month: el.dataset.month }); },
+  pvCode(el) { openPreview({ title: 'AI가 쓴 HTML', code: PVCODE[+el.dataset.i] }); },
+  pvFile(el) { openPreview({ title: el.dataset.f.replace(/^[0-9a-f]{8}-/, ''), url: `/files/${S.cur}/${encodeURIComponent(el.dataset.f)}` }); },
+  async linkHtml(el, r, x) {
+    closePop();
+    const list = await api(`/api/rooms/${r.id}/links/${x.id}/html`).catch(() => []);
+    const url = f => `/linked/${r.id}/${x.id}/${f.split('/').map(encodeURIComponent).join('/')}`;
+    const p = pop(`<h3>${ic('eye', 17)}HTML 파일 · ${esc(x.label || x.value)}</h3>${list.length ? `<div class="pvlist">${list.map((f, i) => `<button data-i="${i}">${ic('code', 15)}<span>${esc(f)}</span></button>`).join('')}</div>` : '<p>이 자료에는 HTML 파일이 없어요.</p>'}<div class="btns"><button class="btn" data-x>닫기</button></div>`, el);
+    p.style.width = '340px';
+    p.querySelector('[data-x]').onclick = closePop;
+    p.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { const f = list[+b.dataset.i]; openPreview({ title: f.split('/').pop(), url: url(f) }); });
+  },
+  pvReload() { if (PV) openPreview(PV); },
+  async pvOpen() { if (!PV) return; const w = window.open('about:blank', '_blank'); const u = PV.code != null ? (await api('/api/pv', { body: { code: PV.code } })).url : PV.url; if (w) w.location = u; else window.open(u, '_blank'); },
+  pvClose() { closePreview(); },
   rmFile(el) { S.files.splice(+el.dataset.i, 1); renderChips(); },
   cancelReply() { S.reply = null; updateReply(); },
 };

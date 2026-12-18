@@ -537,9 +537,13 @@ function readBody(req, limit = 40 * 1024 * 1024) {
   });
 }
 const readJSONBody = async req => { const b = await readBody(req, 5 * 1024 * 1024); return b.length ? JSON.parse(b.toString('utf8')) : {}; };
-function serveFile(res, file, cache) {
+const PVS = new Map();
+const SANDBOX = 'sandbox allow-scripts allow-forms allow-modals allow-popups';
+function serveFile(res, file, cache, sandbox) {
   if (!exists(file) || fs.statSync(file).isDirectory()) { res.writeHead(404); return res.end('not found'); }
-  res.writeHead(200, { 'Content-Type': MIME[path.extname(file).toLowerCase()] || 'application/octet-stream', 'Cache-Control': cache ? 'max-age=86400' : 'no-cache' });
+  const h = { 'Content-Type': MIME[path.extname(file).toLowerCase()] || 'application/octet-stream', 'Cache-Control': cache ? 'max-age=86400' : 'no-cache' };
+  if (sandbox && /\.(html?|svg)$/i.test(file)) h['Content-Security-Policy'] = SANDBOX;
+  res.writeHead(200, h);
   fs.createReadStream(file).pipe(res);
 }
 const safeName = s => String(s).replace(/[\\/:*?"<>|\x00-\x1f]/g, '_').slice(-80);
@@ -548,6 +552,14 @@ const inside = (base, p) => { const r = path.resolve(p); return r === path.resol
 async function api(req, res, u) {
   const seg = u.pathname.split('/').filter(Boolean).slice(1); // after "api"
   const M = req.method;
+  const og = req.headers.origin;
+  if (og && !/^http:\/\/(localhost|127\.0\.0\.1):4517$/.test(og)) return send(res, 403, { error: 'forbidden' });
+  if (seg[0] === 'pv' && M === 'POST') {
+    // AI가 쓴 HTML을 새 창에서 열 때: 샌드박스 머리글을 붙여 잠깐 보관 (최근 30개)
+    const b = await readJSONBody(req); const id = uid();
+    PVS.set(id, String(b.code || '').slice(0, 2e6)); while (PVS.size > 30) PVS.delete(PVS.keys().next().value);
+    return send(res, 200, { url: '/pv/' + id });
+  }
   if (seg[0] === 'events') {
     res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
     res.write(': hi\n\n'); clients.add(res);
@@ -669,6 +681,14 @@ async function api(req, res, u) {
       }
       const x = room.links.find(y => y.id === seg[3]);
       if (!x) return send(res, 404, { error: '없는 연결이에요' });
+      if (seg[4] === 'html' && M === 'GET') {
+        const out = []; const skip = new Set(['node_modules', '.git']);
+        const walk = (d, rel) => { if (out.length >= 300) return; let es; try { es = fs.readdirSync(d, { withFileTypes: true }); } catch { return; }
+          for (const e of es) { if (skip.has(e.name)) continue; const r = rel ? rel + '/' + e.name : e.name;
+            if (e.isDirectory()) walk(path.join(d, e.name), r); else if (/\.html?$/i.test(e.name)) out.push(r); } };
+        if (x.dir) walk(x.dir, '');
+        return send(res, 200, out.sort());
+      }
       if (seg[4] === 'sync' && M === 'POST') { await syncLink(room, x); return x.error ? send(res, 400, { error: x.error }) : send(res, 200, x); }
       if (!seg[4] && M === 'DELETE') {
         room.links = room.links.filter(y => y !== x);
@@ -728,7 +748,22 @@ const server = http.createServer(async (req, res) => {
       const [, , rid, ...rest] = p.split('/');
       const fp = path.join(roomDir(safeName(rid)), 'files', ...rest);
       if (!inside(path.join(DATA, 'rooms'), fp)) { res.writeHead(403); return res.end(); }
-      return serveFile(res, fp, true);
+      return serveFile(res, fp, true, true);
+    }
+    if (p.startsWith('/pv/')) {
+      const code = PVS.get(p.slice(4));
+      if (code == null) { res.writeHead(404); return res.end('not found'); }
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': SANDBOX, 'Cache-Control': 'no-cache' });
+      return res.end(code);
+    }
+    if (p.startsWith('/linked/')) {
+      // /linked/<톡방>/<연결>/<상대경로> : 연결한 폴더·GitHub·Notion 안의 파일 (HTML 미리보기용, 상대경로 CSS·그림도 열림)
+      const [, , rid, lid, ...rest] = p.split('/');
+      const room = rooms.find(r => r.id === rid); const x = room && (room.links || []).find(y => y.id === lid);
+      if (!x || !x.dir) { res.writeHead(404); return res.end('not found'); }
+      const fp = path.join(x.dir, ...rest);
+      if (!inside(x.dir, fp)) { res.writeHead(403); return res.end(); }
+      return serveFile(res, fp, false, true);
     }
     if (p.startsWith('/avatars/')) {
       const fp = path.join(DATA, 'avatars', safeName(p.slice(9)));

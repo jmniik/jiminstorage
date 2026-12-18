@@ -27,6 +27,17 @@ input,textarea,select{font:inherit;color:inherit}
 
 #app{display:grid;grid-template-columns:52px 244px minmax(0,1fr);height:100vh;background:var(--panel)}
 #app.collapsed{grid-template-columns:52px minmax(0,1fr)}
+#app.pv{grid-template-columns:52px 244px minmax(320px,1fr) minmax(340px,48%)}
+#app.pv.collapsed{grid-template-columns:52px minmax(320px,1fr) minmax(340px,52%)}
+#preview{display:none;flex-direction:column;min-width:0;border-left:1px solid var(--line);background:var(--panel)}
+#app.pv #preview{display:flex}
+.pv-h{display:flex;align-items:center;gap:4px;height:52px;padding:0 10px 0 16px;border-bottom:1px solid var(--line);flex-shrink:0}
+.pv-t{flex:1;min-width:0;font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#pvFrame{flex:1;width:100%;border:0;background:#fff}
+.codewrap{position:relative}
+.pvbtn{display:inline-flex;align-items:center;gap:5px;margin:6px 0 2px;padding:5px 10px;border-radius:8px;border:1px solid var(--line2);background:var(--panel);font-size:12.5px;font-weight:600;color:var(--text);cursor:pointer}
+.pvbtn:hover{background:var(--hover)}
+@media (display-mode: window-controls-overlay){#app.pv .chat-h{padding-right:14px}#app.pv .pv-h{padding-right:calc(100vw - env(titlebar-area-x,0px) - env(titlebar-area-width,100vw) + 10px)}}
 #app.collapsed #side{display:none}
 .chat-h .hl{display:flex;align-items:center;gap:6px;min-width:0}
 #openSide{display:none;margin-left:-8px}
@@ -216,3 +227,5 @@ mark.cur{background:#EF9F27}
 .tip:hover::after{content:attr(data-tip);position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);background:#2C2C2A;color:#fff;font-size:12px;padding:4px 8px;border-radius:6px;white-space:nowrap;z-index:80;pointer-events:none}
 .chat-h .tools .tip:hover::after,.box .tip:last-of-type:hover::after{left:auto;right:0;transform:none}
 .box .tip:hover::after{top:auto;bottom:calc(100% + 6px)}
+
+.pvlist{display:flex;flex-direction:column;max-height:300px;overflow:auto;margin:6px 0}.pvlist button{display:flex;align-items:center;gap:8px;padding:7px 8px;border-radius:8px;text-align:left;font-size:13px;color:var(--text)}.pvlist button:hover{background:var(--hover)}.pvlist span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
