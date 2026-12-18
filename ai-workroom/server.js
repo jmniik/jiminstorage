@@ -306,7 +306,7 @@ function pickResponders(room, um, only) {
   return members;
 }
 
-function buildPrompt(room, m, um) {
+function buildPrompt(room, m, um, waiting = new Set()) {
   const mem = roomMembers(room);
   const roles = room.roles || {};
   const sys = [
@@ -320,7 +320,7 @@ function buildPrompt(room, m, um) {
     '프로젝트에 남길 결정이나 변경이 있으면 맨 마지막 줄에 "📋 보드: 한 줄 요약"을 적어. 없으면 적지 마.',
   ].join('\n');
   let p = '[프로젝트 보드]\n' + boardForPrompt(room.id) + '\n';
-  const list = msgs(room.id).filter(x => x.role !== 'system' && !x.status);
+  const list = msgs(room.id).filter(x => x.role !== 'system' && !x.status && !waiting.has(x.id)); // 아직 차례가 안 온 채팅은 뺀다
   {
     // 협업 모드: 오늘 대화 전부(최대 12,000자). 끄면: 나와 이 AI 둘만의 대화(최대 6,000자), 다른 AI 답은 뺀다.
     const t = day(), cap = room.collab ? 12000 : 6000;
@@ -420,19 +420,38 @@ async function syncLink(room, x) {
   saveRooms(); broadcast({ type: 'rooms' });
   return x;
 }
-async function handleSend(room, body) {
-  const list = msgs(room.id);
-  const st = { stop: false, proc: null };
+// 답하는 중에 보낸 채팅은 바로 올리고 대기줄에 세운다. AI는 보낸 순서대로 답한다.
+function handleSend(room, body) {
+  const um = { id: uid(), ts: Date.now(), role: 'user', text: String(body.text || ''), replyTo: body.replyTo || null, files: body.files || [] };
+  msgs(room.id).push(um); saveMsgs(room.id); broadcast({ type: 'message', roomId: room.id, msg: um });
+  const cur = busy.get(room.id);
+  if (cur) { cur.queue.push({ um, only: body.only }); return; }
+  runQueue(room, { stop: false, proc: null, queue: [{ um, only: body.only }] });
+}
+async function runQueue(room, st) {
   busy.set(room.id, st);
   broadcast({ type: 'busy', roomId: room.id, on: true });
   try {
-    const um = { id: uid(), ts: Date.now(), role: 'user', text: String(body.text || ''), replyTo: body.replyTo || null, files: body.files || [] };
-    list.push(um); saveMsgs(room.id); broadcast({ type: 'message', roomId: room.id, msg: um });
+    while (st.queue.length) {
+      const { um, only } = st.queue.shift();
+      st.stop = false; st.proc = null;
+      await answer(room, um, only, st);
+    }
+  } finally {
+    busy.delete(room.id);
+    broadcast({ type: 'busy', roomId: room.id, on: false });
+  }
+}
+async function answer(room, um, only, st) {
+  const list = msgs(room.id);
+  // 이 질문 뒤에 다른 채팅이 올라왔으면, 어느 질문의 답인지 보이게 인용을 붙인다
+  const quote = () => list.slice(list.indexOf(um) + 1).some(x => x.role === 'user') ? { replyTo: um.id } : {};
+  try {
     await maybeSummarize(room, st);
     const imgs = (um.files || []).filter(isImg);
     for (const x of room.links || []) if (x.type !== 'folder' && Date.now() - (x.syncedAt || 0) > 3600e3) await syncLink(room, x).catch(() => {});
     const readDirs = (room.links || []).filter(x => x.dir && !x.error && exists(x.dir)).map(x => x.dir);
-    for (const m of pickResponders(room, um, body.only)) {
+    for (const m of pickResponders(room, um, only)) {
       if (st.stop) break;
       const fw = fullWindow(m.id);
       if (fw) {
@@ -442,10 +461,10 @@ async function handleSend(room, body) {
         continue;
       }
       broadcast({ type: 'typing', roomId: room.id, ai: m.id, on: true });
-      const { sys, prompt } = buildPrompt(room, m, um);
+      const { sys, prompt } = buildPrompt(room, m, um, new Set(st.queue.map(q => q.um.id)));
       const res = await askAI(m, sys, prompt, { cwd: filesDir(room.id), images: imgs, readDirs, onSpawn: p => st.proc = p });
       broadcast({ type: 'typing', roomId: room.id, ai: m.id, on: false });
-      const msg = { id: uid(), ts: Date.now(), role: 'ai', ai: m.id, text: res.text };
+      const msg = { id: uid(), ts: Date.now(), role: 'ai', ai: m.id, text: res.text, ...quote() };
       if (res.stopped || st.stop) { msg.status = 'stopped'; msg.text = res.text || '(멈춤)'; }
       else if (res.error) {
         msg.status = 'error'; msg.text = res.error.slice(0, 800);
@@ -464,9 +483,6 @@ async function handleSend(room, body) {
   } catch (e) {
     const em = { id: uid(), ts: Date.now(), role: 'system', text: '오류: ' + String(e && e.message || e) };
     list.push(em); saveMsgs(room.id); broadcast({ type: 'message', roomId: room.id, msg: em });
-  } finally {
-    busy.delete(room.id);
-    broadcast({ type: 'busy', roomId: room.id, on: false });
   }
 }
 
@@ -660,7 +676,6 @@ async function api(req, res, u) {
     if (!sub && M === 'DELETE') { room.deleted = true; saveRooms(); broadcast({ type: 'rooms' }); return send(res, 200, { ok: true }); }
     if (sub === 'messages' && M === 'GET') return send(res, 200, msgs(room.id));
     if (sub === 'send' && M === 'POST') {
-      if (busy.has(room.id)) return send(res, 409, { error: '아직 답하는 중이에요' });
       const b = await readJSONBody(req);
       if (!String(b.text || '').trim() && !(b.files || []).length) return send(res, 400, { error: '메시지를 입력해 주세요' });
       handleSend(room, b);

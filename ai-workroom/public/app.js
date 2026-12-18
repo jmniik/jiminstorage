@@ -355,12 +355,15 @@ async function sendMsg() {
   const r = room(); if (!r) return toast('톡방을 먼저 골라 주세요');
   const text = ta().value.trim();
   if (!text && !S.files.length) return;
-  if (S.busy.has(r.id)) return toast('아직 답하는 중이에요');
   if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission();
+  const files = S.files, reply = S.reply;
+  ta().value = ''; autosize(); updateTo(); S.files = []; renderChips(); S.reply = null; updateReply();
   try {
-    await api(`/api/rooms/${r.id}/send`, { body: { text, replyTo: S.reply && S.reply.id, files: S.files.map(f => f.name) } });
-    ta().value = ''; autosize(); updateTo(); S.files = []; renderChips(); S.reply = null; updateReply();
-  } catch (e) { toast(e.message); }
+    await api(`/api/rooms/${r.id}/send`, { body: { text, replyTo: reply && reply.id, files: files.map(f => f.name) } });
+  } catch (e) {
+    toast(e.message);
+    if (!ta().value && !S.files.length && S.cur === r.id) { ta().value = text; autosize(); updateTo(); S.files = files; renderChips(); S.reply = reply; updateReply(); }
+  }
 }
 
 // ---------- 검색 ----------
