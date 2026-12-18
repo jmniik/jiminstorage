@@ -7,6 +7,7 @@ const os = require('os');
 const zlib = require('zlib');
 const crypto = require('crypto');
 const { spawn } = require('child_process');
+const L = require('./links');
 
 const PORT = +process.env.WORKROOM_PORT || 4517;
 const HOST = '127.0.0.1';
@@ -39,7 +40,13 @@ let usage = readJSON(F.usage, {});
 const saveConfig = () => writeJSON(F.config, config);
 const saveRooms = () => writeJSON(F.rooms, rooms);
 const saveUsage = () => writeJSON(F.usage, usage);
+if (!config.profile) config.profile = { name: '나', role: '작업실 주인' };
 saveConfig();
+// GitHub·Notion 접속 키. 화면에는 키 자체를 절대 보내지 않는다.
+const F_CONN = path.join(DATA, 'connections.json');
+let conns = readJSON(F_CONN, {});
+const saveConns = () => writeJSON(F_CONN, conns);
+const connView = () => ({ github: { on: !!(conns.github && conns.github.token), who: conns.github && conns.github.who }, notion: { on: !!(conns.notion && conns.notion.token), who: conns.notion && conns.notion.who } });
 
 const uid = () => Date.now().toString(36) + crypto.randomBytes(3).toString('hex');
 const day = (d = new Date()) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
@@ -133,7 +140,10 @@ async function askAI(m, sys, prompt, o = {}) {
     // 지시문에 따옴표·줄바꿈이 있으면 윈도우 인자 전달이 깨져서 --tools가 무시된다(도구 전부 로드 → 토큰 폭증). 그래서 파일로 넘긴다.
     const sysFile = path.join(DATA, '_work', 'sys-' + uid() + '.txt');
     mk(path.dirname(sysFile)); fs.writeFileSync(sysFile, sys, 'utf8');
-    const args = ['-p', '--output-format', 'json', '--no-session-persistence', '--strict-mcp-config', '--tools', imgs.length ? 'Read' : '', '--system-prompt-file', sysFile];
+    const dirs = o.readDirs || [];
+    // 연결 자료가 있으면 읽기 도구(Read·Glob·Grep)만 켜고 그 폴더만 열어준다
+    const tools = dirs.length ? 'Read,Glob,Grep' : (imgs.length ? 'Read' : '');
+    const args = ['-p', '--output-format', 'json', '--no-session-persistence', '--strict-mcp-config', '--tools', tools, ...dirs.flatMap(d => ['--add-dir', d]), '--system-prompt-file', sysFile];
     const body = prompt + (imgs.length ? '\n\n[첨부 이미지] ' + imgs.map(f => './' + f).join(', ') + ' (Read 도구로 열어서 봐)' : '');
     r = await run(spec.bin, args, { cwd: o.cwd, input: body, onSpawn: o.onSpawn });
     fs.rmSync(sysFile, { force: true });
@@ -243,7 +253,7 @@ function buildPrompt(room, m, um) {
     `이 방 멤버: ${mem.map(x => x.name + (roles[x.id] ? `(${roles[x.id]})` : '')).join(', ')}.`,
     roles[m.id] ? `네 담당: ${roles[m.id]}. 네 담당 위주로 답해.` : '아직 담당이 정해지지 않았어.',
     '한국어로, 필요한 만큼만 간결하게 답해. 다른 멤버가 한 말을 반복하지 마.',
-    '파일을 만들거나 명령을 실행하지 말고, 결과물(코드나 글)은 답 안에 그대로 적어.',
+    '파일을 만들거나 고치거나 명령을 실행하지 말고, 결과물(코드나 글)은 답 안에 그대로 적어.',
     '프로젝트에 남길 결정이나 변경이 있으면 맨 마지막 줄에 "📋 보드: 한 줄 요약"을 적어. 없으면 적지 마.',
   ].join('\n');
   let p = '[프로젝트 보드]\n' + boardForPrompt(room.id) + '\n';
@@ -255,6 +265,14 @@ function buildPrompt(room, m, um) {
     if (tx) p += '\n[오늘 대화]\n' + tx + '\n';
   }
   if (um.replyTo) { const r = msgs(room.id).find(x => x.id === um.replyTo); if (r) p += `\n[답장 대상]\n${nameOf(r)}: ${r.text}\n`; }
+  const lk = (room.links || []).filter(x => x.dir && !x.error && exists(x.dir));
+  if (lk.length) {
+    p += '\n[연결된 자료] 질문에 필요할 때만 아래 폴더의 파일을 열어서 읽어. 읽기만 하고 고치지 마.\n';
+    for (const x of lk) {
+      const tree = L.listTree(x.dir);
+      p += `- ${({ folder: '폴더', github: 'GitHub', notion: 'Notion' })[x.type]} "${x.label}": ${x.dir}\n  파일: ${tree.join(', ') || '(비어 있음)'}${tree.length >= 60 ? ' …' : ''}\n`;
+    }
+  }
   p += `\n[지금 메시지]\n나: ${um.text}`;
   for (const f of (um.files || []).filter(f => !isImg(f))) {
     const fp = path.join(filesDir(room.id), f);
@@ -323,6 +341,21 @@ async function maybeSummarize(room, st) {
 }
 
 const busy = new Map();
+async function syncLink(room, x) {
+  try {
+    if (x.type === 'folder') {
+      if (!exists(x.value) || !fs.statSync(x.value).isDirectory()) throw new Error('폴더가 없어요');
+      x.dir = x.value; x.label = x.label || path.basename(x.value);
+    } else {
+      const dest = path.join(roomDir(room.id), 'linked', x.id);
+      const r = x.type === 'github' ? await L.syncGithub(x.value, dest, conns.github && conns.github.token) : await L.syncNotion(x.value, dest, conns.notion && conns.notion.token);
+      x.dir = r.dir; x.label = r.label; x.count = r.count;
+    }
+    x.syncedAt = Date.now(); delete x.error;
+  } catch (e) { x.error = String(e.message || e); }
+  saveRooms(); broadcast({ type: 'rooms' });
+  return x;
+}
 async function handleSend(room, body) {
   const list = msgs(room.id);
   const st = { stop: false, proc: null };
@@ -333,11 +366,13 @@ async function handleSend(room, body) {
     list.push(um); saveMsgs(room.id); broadcast({ type: 'message', roomId: room.id, msg: um });
     await maybeSummarize(room, st);
     const imgs = (um.files || []).filter(isImg);
+    for (const x of room.links || []) if (x.type !== 'folder' && Date.now() - (x.syncedAt || 0) > 3600e3) await syncLink(room, x).catch(() => {});
+    const readDirs = (room.links || []).filter(x => x.dir && !x.error && exists(x.dir)).map(x => x.dir);
     for (const m of pickResponders(room, um, body.only)) {
       if (st.stop) break;
       broadcast({ type: 'typing', roomId: room.id, ai: m.id, on: true });
       const { sys, prompt } = buildPrompt(room, m, um);
-      const res = await askAI(m, sys, prompt, { cwd: filesDir(room.id), images: imgs, onSpawn: p => st.proc = p });
+      const res = await askAI(m, sys, prompt, { cwd: filesDir(room.id), images: imgs, readDirs, onSpawn: p => st.proc = p });
       broadcast({ type: 'typing', roomId: room.id, ai: m.id, on: false });
       const msg = { id: uid(), ts: Date.now(), role: 'ai', ai: m.id, text: res.text };
       if (res.stopped || st.stop) { msg.status = 'stopped'; msg.text = res.text || '(멈춤)'; }
@@ -450,14 +485,35 @@ async function api(req, res, u) {
     return;
   }
   if (seg[0] === 'state' && M === 'GET')
-    return send(res, 200, { config, rooms: rooms.filter(r => !r.deleted), status, usage: usage[day()] || {}, busy: [...busy.keys()], home: os.homedir() });
+    return send(res, 200, { config, rooms: rooms.filter(r => !r.deleted), status, usage: usage[day()] || {}, busy: [...busy.keys()], home: os.homedir(), conns: connView() });
   if (seg[0] === 'config' && M === 'POST') {
     const b = await readJSONBody(req);
     if (typeof b.workroomName === 'string' && b.workroomName.trim()) config.workroomName = b.workroomName.trim().slice(0, 40);
+    if (b.profile) { if (typeof b.profile.name === 'string' && b.profile.name.trim()) config.profile.name = b.profile.name.trim().slice(0, 20); if (typeof b.profile.role === 'string') config.profile.role = b.profile.role.trim().slice(0, 30); if (b.profile.resetAvatar) delete config.profile.avatar; }
     if (b.goals) for (const k in b.goals) { const g = b.goals[k]; if (g && +g.limit > 0) config.goals[k] = { unit: g.unit === 'calls' ? 'calls' : 'tokens', limit: +g.limit }; }
     saveConfig(); broadcast({ type: 'config' }); return send(res, 200, config);
   }
   if (seg[0] === 'status' && M === 'POST') { await checkStatus(); return send(res, 200, status); }
+  if (seg[0] === 'profile' && seg[1] === 'avatar' && M === 'POST') {
+    const ext = (u.searchParams.get('ext') || 'png').replace(/[^a-z]/gi, '').slice(0, 5) || 'png';
+    const buf = await readBody(req, 5 * 1024 * 1024);
+    for (const f of fs.readdirSync(path.join(DATA, 'avatars'))) if (f.startsWith('_me.')) fs.rmSync(path.join(DATA, 'avatars', f));
+    fs.writeFileSync(path.join(DATA, 'avatars', '_me.' + ext), buf);
+    config.profile.avatar = `/avatars/_me.${ext}?v=${Date.now()}`;
+    saveConfig(); broadcast({ type: 'config' }); return send(res, 200, config.profile);
+  }
+  if (seg[0] === 'connections' && M === 'POST') {
+    const b = await readJSONBody(req);
+    const svc = b.service;
+    if (!['github', 'notion'].includes(svc)) return send(res, 400, { error: '모르는 서비스예요' });
+    const token = String(b.token || '').trim();
+    if (!token) { delete conns[svc]; saveConns(); broadcast({ type: 'config' }); return send(res, 200, connView()); }
+    try {
+      const who = svc === 'github' ? await L.ghUser(token) : await L.notionUser(token);
+      conns[svc] = { token, who }; saveConns(); broadcast({ type: 'config' });
+      return send(res, 200, connView());
+    } catch (e) { return send(res, 400, { error: String(e.message || e) }); }
+  }
   if (seg[0] === 'members') {
     if (!seg[1] && M === 'POST') {
       const b = await readJSONBody(req);
@@ -526,6 +582,28 @@ async function api(req, res, u) {
       if (!String(b.text || '').trim() && !(b.files || []).length) return send(res, 400, { error: '메시지를 입력해 주세요' });
       handleSend(room, b);
       return send(res, 202, { ok: true });
+    }
+    if (sub === 'links') {
+      room.links = room.links || [];
+      if (!seg[3] && M === 'POST') {
+        const b = await readJSONBody(req);
+        if (!['folder', 'github', 'notion'].includes(b.type) || !String(b.value || '').trim()) return send(res, 400, { error: '연결할 주소나 폴더를 적어 주세요' });
+        const value = String(b.value).trim().replace(/^"|"$/g, '');
+        if (b.type === 'folder' && !path.isAbsolute(value)) return send(res, 400, { error: '폴더 전체 경로를 적어 주세요 (예: C:\\Users\\...\\폴더)' });
+        const x = { id: uid(), type: b.type, value, label: '' };
+        await syncLink(room, x);
+        if (x.error) return send(res, 400, { error: x.error });
+        room.links.push(x); saveRooms(); broadcast({ type: 'rooms' });
+        return send(res, 200, x);
+      }
+      const x = room.links.find(y => y.id === seg[3]);
+      if (!x) return send(res, 404, { error: '없는 연결이에요' });
+      if (seg[4] === 'sync' && M === 'POST') { await syncLink(room, x); return x.error ? send(res, 400, { error: x.error }) : send(res, 200, x); }
+      if (!seg[4] && M === 'DELETE') {
+        room.links = room.links.filter(y => y !== x);
+        if (x.type !== 'folder') fs.rmSync(path.join(roomDir(room.id), 'linked', x.id), { recursive: true, force: true });
+        saveRooms(); broadcast({ type: 'rooms' }); return send(res, 200, { ok: true });
+      }
     }
     if (sub === 'propose-roles' && M === 'POST') {
       if (busy.has(room.id)) return send(res, 409, { error: '아직 답하는 중이에요' });

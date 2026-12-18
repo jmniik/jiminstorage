@@ -4,33 +4,43 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>내 작업실</title>
-<meta name="theme-color" content="#E1E5EF">
+<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1F1F1F" media="(prefers-color-scheme: dark)">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icon-192.png">
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
 <div id="app">
+  <nav class="rail" id="rail">
+    <div class="rail-top drag"><div class="logo"><svg class="ico" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20l1.3-3.9A9 8 0 1 1 7.7 19L3 20"/></svg></div></div>
+    <button class="ri tip" data-view="talk" data-tip="톡방"></button>
+    <button class="ri tip" data-view="board" data-tip="프로젝트 보드"></button>
+    <button class="ri tip" data-view="drawer" data-tip="서랍"></button>
+    <button class="ri tip" data-view="link" data-tip="연결"></button>
+    <div class="sp"></div>
+    <button class="ri tip" data-act="cleanup" data-tip="기록 정리" data-icon="broom"></button>
+    <button class="ri tip" data-act="settings" data-tip="설정" data-icon="gear"></button>
+  </nav>
+
   <aside id="side">
-    <div class="side-top">
-      <div class="wr-name"><span id="wrName">내 작업실</span><button class="ibtn" data-act="renameWr" title="작업실 이름 바꾸기" style="width:26px;height:26px"><svg class="ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L18.5 9.5a2.8 2.8 0 0 0-4-4L4 16v4zM13.5 6.5l4 4"/></svg></button></div>
-      <button class="ibtn" data-act="toggleSide" title="사이드바 접기/펴기"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16v16H4zM9 4v16"/></svg></button>
+    <div class="side-top drag">
+      <div class="wr-name"><span id="wrName">내 작업실</span><button class="ibtn" data-act="renameWr" title="작업실 이름 바꾸기" style="width:24px;height:24px"><svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L18.5 9.5a2.8 2.8 0 0 0-4-4L4 16v4zM13.5 6.5l4 4"/></svg></button></div>
+      <button class="ibtn" data-act="toggleSide" title="사이드바 접기"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16v16H4zM9 4v16M16 10l-2 2 2 2"/></svg></button>
     </div>
-    <div class="rail">
-      <button class="ibtn tip" data-act="toggleSide" data-tip="톡방"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20l1.3-3.9A9 8 0 1 1 7.7 19L3 20"/></svg></button>
-      <button class="ibtn tip" data-act="toggleSide" data-tip="프로젝트 보드"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h14v18H5zM9 7h6M9 11h6M9 15h4"/></svg></button>
-      <button class="ibtn tip" data-act="toggleSide" data-tip="오늘 사용량"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13h4v7H3zM10 9h4v11h-4zM17 5h4v15h-4z"/></svg></button>
-    </div>
+    <div class="members" id="members"></div>
     <div class="side-scroll" id="sideScroll"></div>
-    <div class="usage" id="usage"></div>
+    <div class="side-foot">
+      <div class="ucard" id="usage" data-act="usagePop"></div>
+      <div class="me" id="me" data-act="meMenu"></div>
+    </div>
   </aside>
 
   <main id="main">
-    <div class="chat-h">
+    <div class="chat-h drag">
       <div class="ttl" id="chatTitle"></div>
       <div class="tools" id="tools">
         <button class="ibtn tip" id="searchBtn" data-act="search" data-tip="톡방 검색"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 17a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM21 21l-6-6"/></svg></button>
-        <button class="ibtn tip" id="drawerBtn" data-act="drawer" data-tip="서랍 (사진·파일·링크)"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h18v4H3zM5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8M10 12h4"/></svg></button>
         <button class="ibtn tip" id="collabBtn" data-act="collab" data-tip="협업 모드"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM3 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2M16 3.13a4 4 0 0 1 0 7.75M21 21v-2a4 4 0 0 0-3-3.85"/></svg></button>
       </div>
     </div>
@@ -51,7 +61,7 @@
       </div>
     </div>
     <div class="drawer" id="drawer">
-      <div class="tabs"><button data-tab="img" class="on">사진</button><button data-tab="file">파일</button><button data-tab="link">링크</button><button data-tab="arc">보관함</button></div>
+      <div class="tabs"><button data-tab="img" class="on">사진</button><button data-tab="file">파일</button><button data-tab="link">링크</button><button data-tab="arc">보관함</button><button class="ibtn" data-act="drawer" title="닫기" style="margin-left:auto;width:28px;height:28px"><svg class="ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
       <div class="dbody" id="dbody"></div>
     </div>
   </main>
