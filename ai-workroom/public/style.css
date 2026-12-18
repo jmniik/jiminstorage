@@ -26,8 +26,12 @@ input,textarea,select{font:inherit;color:inherit}
 .drag button,.drag input,.drag a,.drag .ibtn{-webkit-app-region:no-drag;app-region:no-drag}
 
 #app{display:grid;grid-template-columns:52px 244px minmax(0,1fr);height:100vh;background:var(--panel)}
-#app.collapsed{grid-template-columns:52px 0 minmax(0,1fr)}
+#app.collapsed{grid-template-columns:52px minmax(0,1fr)}
 #app.collapsed #side{display:none}
+.chat-h .hl{display:flex;align-items:center;gap:6px;min-width:0}
+#openSide{display:none;margin-left:-8px}
+#app.collapsed #openSide{display:inline-flex}
+#openSide.tip:hover::after{left:0;transform:none}
 
 /* 아이콘 줄 */
 .rail{background:var(--rail);border-right:1px solid var(--line);display:flex;flex-direction:column;align-items:center;gap:4px;padding:0 0 12px}
