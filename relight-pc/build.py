@@ -6,7 +6,8 @@ import os, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 TEAM = os.path.join(os.environ["LOCALAPPDATA"], "AXC_team5", "조정민", "26.12.17", "mobile_merged", "index.html")
 s = open(TEAM, encoding="utf-8", newline="").read().replace("\r\n", "\n")
-bad = []
+from mobile_fixes import apply
+s, bad = apply(s)   # 모바일에도 같이 들어갈 수정 먼저
 def r(old, new):
     global s
     if s.count(old) != 1: bad.append((s.count(old), old[:90])); return
@@ -51,10 +52,41 @@ r("if(e.key==='ArrowDown'){setP", "if(e.key==='ArrowDown'||PC&&e.key==='ArrowRig
 r("else if(e.key==='ArrowUp'||", "else if(PC&&el!==HOME&&(e.key==='Enter'||e.key===' ')){setP(0);e.preventDefault()}else if(e.key==='ArrowUp'||PC&&e.key==='ArrowLeft'||")
 r("PN.classList.remove('in');sy=innerHeight;sheetApply();",
   "PN.classList.remove('in');sy=PC?closedY():innerHeight;sheetApply();\n"
-  "PCQ.addEventListener('change',e=>{const open=sGoal<=0;PC=e.matches;document.documentElement.classList.toggle('desk',PC);PN.classList.remove('tall');PCX=bw/2|0;sRun++;sGoal=sy=open?0:closedY();sv=0;sheetApply();resize();qMove(false)});   // 창 크기를 바꿔 PC ↔ 모바일로 넘어갈 때\n"
+  "PCQ.addEventListener('change',e=>{const open=sGoal<=0;PC=e.matches;document.documentElement.classList.toggle('desk',PC);PN.classList.remove('tall');PCX=bw/2|0;sRun++;sGoal=sy=open?0:closedY();sv=0;sheetApply();resize();qReset();qMove(false)});   // 창 크기를 바꿔 PC ↔ 모바일로 넘어갈 때\n"
   "if(PC)$('grab').setAttribute('aria-label','패널 닫기'),$('grab').title='패널 닫기',HOME.title='패널 열기';")
 # 첫 화면 노란 빛: 넓은 화면에서 느려지지 않게 굵은 픽셀로
 r("const dims=()=>{const w=Math.ceil(c.clientWidth/PX),h=Math.ceil(c.clientHeight/PX);", "const BP=PC?4:PX,dims=()=>{const w=Math.ceil(c.clientWidth/BP),h=Math.ceil(c.clientHeight/BP);")
+
+# 도장 바: 위쪽 가로 → 왼쪽 세로 (도장이 아래에서 위로 차고, 리온이 위로 뛰어 올라감)
+r("let qPos=-1;\nfunction qLayout(){", """let qPos=-1;
+/* PC: 왼쪽 세로 도장 바. 칸 사이는 72px, 화면이 낮으면 좁아짐 */
+function qLayoutPC(){const ord=qOrder(),T=ord.length,n=got.size,e=44,gap=T?Math.min(72,(innerHeight-120-e*2)/T):0,Ht=e*2+T*gap,yAt=i=>e+(i-1)*gap;
+ $('qtrack').style.height=Ht+'px';
+ {const tk=$('qticks');while(tk.children.length<T)tk.insertAdjacentHTML('beforeend','<img class="qtick px" alt="">');while(tk.children.length>T)tk.lastElementChild.remove()}
+ [...$('qticks').children].forEach((t,i)=>{const on=got.has(ord[i]),u=`img/smooth/${on?GK[SGRP[ord[i]]].face:'white'}-idle.png`;t.style.bottom=yAt(i+1)+'px';if(!t.src.endsWith(u))t.src=u;t.classList.toggle('on',on);t.title=sName(ord[i])});
+ $('qgoal').style.bottom=yAt(T+1)+'px';$('qgoal').classList.toggle('on',T>0&&n>=T);
+ const y=yAt(Math.min(n+1,T+1));$('qfill').style.height=y+36+'px';
+ {const rk=rionNow().key;$('qimg').src=`img/smooth/${rk==='white'&&n?GK[SGRP[[...got].pop()]].face:rk}-idle.png`}
+ $('qtrack').setAttribute('aria-label',`도장 ${n}개 / ${T}개 · 도장판 열기`);$('qtrack').title='도장판 열기';
+ return y}
+function qMovePC(animate,noPop){const kn=$('qknob'),y=qLayoutPC();
+ if(!animate||qPos<0||CALM||y===qPos){kn.style.bottom=y+'px';qPos=y;return}
+ const from=qPos;qPos=y;kn.style.bottom=y+'px';kn.style.transition='none';
+ const B=v=>(from+(y-from)*v)+'px';   // 웅크렸다 → 쭉 늘어나며 칸보다 높이 → 철퍼덕 → 제자리
+ kn.animate([
+  {offset:0,  bottom:B(0),   transform:'scale(1,1)',easing:'ease-out'},
+  {offset:.2, bottom:B(0),   transform:'scale(1.18,.8)',easing:'cubic-bezier(.2,.7,.4,1)'},
+  {offset:.52,bottom:B(1.28),transform:'scale(.88,1.15)',easing:'cubic-bezier(.6,0,.8,.4)'},
+  {offset:.72,bottom:B(1),   transform:'scale(1.22,.78)',easing:'ease-out'},
+  {offset:.86,bottom:B(1),   transform:'scale(.94,1.07)',easing:'ease-in-out'},
+  {offset:1,  bottom:B(1),   transform:'scale(1,1)'}],{duration:680}).onfinish=()=>{kn.style.transition=''};
+ const t=!noPop&&$('qticks').children[got.size-1];if(t)setTimeout(()=>{t.classList.add('pop');setTimeout(()=>t.classList.remove('pop'),350)},480)}
+function qReset(){for(const el of [$('qtrack'),$('qfill'),$('qgoal'),$('qknob'),...$('qticks').children])for(const k of ['left','bottom','width','height'])el.style[k]='';qPos=-1}   // PC ↔ 모바일로 바뀔 때
+function qLayout(){if(PC)return qLayoutPC();""")
+r("function qMove(animate,noPop){const kn", "function qMove(animate,noPop){if(PC)return qMovePC(animate,noPop);const kn")
+r("b.style.left=(r.left+r.width/2-a.left)+'px';b.style.top=(r.bottom-a.top+14)+'px';", "b.style.left=(PC?r.right-a.left+20:r.left+r.width/2-a.left)+'px';b.style.top=(PC?r.top+r.height/2-a.top:r.bottom-a.top+14)+'px';")
+
+r("맨 위 바에서", "${PC?'왼쪽':'맨 위'} 바에서")   # 도장판 설명
 
 if bad:
     print("저장 안 함. 바꿀 자리를 못 찾음 (개수, 앞부분):"); [print(" ", *b) for b in bad]; sys.exit(1)

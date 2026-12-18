@@ -20,9 +20,21 @@
 .desk #home{left:auto;right:0;top:0;bottom:0;width:56px;height:auto;align-items:center;justify-content:flex-end;padding:0 14px 0 0;cursor:pointer}
 .desk #home:before{width:7px;height:134px;border-radius:4px;box-shadow:0 1px 8px rgba(20,20,60,.3);transition:width .2s}
 .desk #home:hover:before{width:11px}
-/* 퀘스트 바 · 알림: 패널을 뺀 빈 곳의 가운데 */
-.desk #quest{right:auto;width:var(--free,100%);padding-top:22px}
-.desk .toast{left:calc(var(--free,100%)/2 - 200px);right:auto;width:400px;top:78px}
+/* 도장 바: 왼쪽 세로. 아래에서 위로 참 */
+.desk #quest{left:24px;right:auto;top:0;bottom:0;width:72px;padding:0;align-items:center;pointer-events:none}
+.desk .qtrack{pointer-events:auto;width:72px;height:88px;border-radius:36px;transition:height .6s var(--spring),background .2s}
+.desk .qtrack:hover{background:rgba(255,255,255,.4)}
+.desk .qfill{left:5px;right:5px;top:auto;bottom:5px;width:auto;border-radius:31px;background:linear-gradient(0deg,rgba(255,255,255,.08),rgba(255,255,255,.36));transition:height .6s cubic-bezier(.3,1.2,.5,1)}
+.desk .qtick{left:50%;top:auto;width:44px;height:44px;object-fit:contain;margin:0 0 -22px -22px;transition:opacity .5s,transform .4s cubic-bezier(.3,1.6,.5,1),bottom .6s var(--spring)}
+.desk .qgoal{left:50%;top:auto;width:48px;height:48px;object-fit:contain;margin:0 0 -24px -24px;transition:bottom .6s var(--spring)}
+.desk .qknob{left:50%;width:60px;margin:0 0 -32px -30px;transition:bottom .6s var(--spring)}
+.desk .qknob img{height:64px;object-fit:contain}
+/* 첫 안내 말풍선: 바 오른쪽에서 왼쪽을 가리킴 */
+.desk .cbub{transform:translate(-8px,-50%);font-size:16px}
+.desk .coach.on .cbub{transform:translate(0,-50%)}
+.desk .cbub:before{left:-6px;top:50%;margin:-7px 0 0}
+/* 알림: 패널을 뺀 빈 곳의 가운데 위 */
+.desk .toast{left:calc(var(--free,100%)/2 - 200px);right:auto;width:400px;top:28px}
 /* 장소 · 도장판 · 굿즈 시트: 패널 자리에 오른쪽에서 */
 .desk .sheet{left:auto;right:20px;top:20px;bottom:20px;width:var(--pw);max-height:none;transform:translateX(calc(100% + 70px));border-radius:32px;background:rgba(255,255,255,.9)}
 .desk .sheet.on{transform:none}

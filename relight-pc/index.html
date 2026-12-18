@@ -360,9 +360,21 @@ p.lead{font-size:14.5px;color:var(--mute);line-height:1.55;word-break:keep-all;m
 .desk #home{left:auto;right:0;top:0;bottom:0;width:56px;height:auto;align-items:center;justify-content:flex-end;padding:0 14px 0 0;cursor:pointer}
 .desk #home:before{width:7px;height:134px;border-radius:4px;box-shadow:0 1px 8px rgba(20,20,60,.3);transition:width .2s}
 .desk #home:hover:before{width:11px}
-/* 퀘스트 바 · 알림: 패널을 뺀 빈 곳의 가운데 */
-.desk #quest{right:auto;width:var(--free,100%);padding-top:22px}
-.desk .toast{left:calc(var(--free,100%)/2 - 200px);right:auto;width:400px;top:78px}
+/* 도장 바: 왼쪽 세로. 아래에서 위로 참 */
+.desk #quest{left:24px;right:auto;top:0;bottom:0;width:72px;padding:0;align-items:center;pointer-events:none}
+.desk .qtrack{pointer-events:auto;width:72px;height:88px;border-radius:36px;transition:height .6s var(--spring),background .2s}
+.desk .qtrack:hover{background:rgba(255,255,255,.4)}
+.desk .qfill{left:5px;right:5px;top:auto;bottom:5px;width:auto;border-radius:31px;background:linear-gradient(0deg,rgba(255,255,255,.08),rgba(255,255,255,.36));transition:height .6s cubic-bezier(.3,1.2,.5,1)}
+.desk .qtick{left:50%;top:auto;width:44px;height:44px;object-fit:contain;margin:0 0 -22px -22px;transition:opacity .5s,transform .4s cubic-bezier(.3,1.6,.5,1),bottom .6s var(--spring)}
+.desk .qgoal{left:50%;top:auto;width:48px;height:48px;object-fit:contain;margin:0 0 -24px -24px;transition:bottom .6s var(--spring)}
+.desk .qknob{left:50%;width:60px;margin:0 0 -32px -30px;transition:bottom .6s var(--spring)}
+.desk .qknob img{height:64px;object-fit:contain}
+/* 첫 안내 말풍선: 바 오른쪽에서 왼쪽을 가리킴 */
+.desk .cbub{transform:translate(-8px,-50%);font-size:16px}
+.desk .coach.on .cbub{transform:translate(0,-50%)}
+.desk .cbub:before{left:-6px;top:50%;margin:-7px 0 0}
+/* 알림: 패널을 뺀 빈 곳의 가운데 위 */
+.desk .toast{left:calc(var(--free,100%)/2 - 200px);right:auto;width:400px;top:28px}
 /* 장소 · 도장판 · 굿즈 시트: 패널 자리에 오른쪽에서 */
 .desk .sheet{left:auto;right:20px;top:20px;bottom:20px;width:var(--pw);max-height:none;transform:translateX(calc(100% + 70px));border-radius:32px;background:rgba(255,255,255,.9)}
 .desk .sheet.on{transform:none}
@@ -770,7 +782,8 @@ let courseDone=false;try{courseDone=JSON.parse(localStorage.getItem('relight3-do
 function setDone(v){courseDone=v;try{localStorage.setItem('relight3-done',JSON.stringify(v))}catch(e){}}
 const curC=()=>AIC||mine;   // 추천 화면에서는 임시 코스로 리온 색을 정함 (처음엔 빛 없는 흰색)
 function rionNow(){if(SOV&&view==='story')return SOV;const C=curC(),kinds=new Set(C.map(p=>p.k).filter(k=>FACE_OF[k])),n=kinds.size;
- const last=[...C].reverse().find(p=>FACE_OF[p.k]);return {key:(AIC?AIC.length&&aiRes&&aiRes.done:courseDone&&mine.length)?'yellow':last?FACE_OF[last.k]:'white',n}}   // 담을 때마다 그 색 → '코스 완성'을 눌러야 노랑
+ const last=[...C].reverse().find(p=>FACE_OF[p.k]);const ks=[...new Set(C.map(stampKey))],hit=!AIC&&courseDone?[...got].filter(k=>ks.includes(k)):[];
+ return {key:hit.length&&hit.length===ks.length?'yellow':hit.length?FACE_OF[SGRP[hit[hit.length-1]]]:last?FACE_OF[last.k]:'white',n}}   // 담을 때마다 그 색 → 도착해서 도장을 찍으면 그 색 → 코스 도장을 다 찍으면 노랑
 let RT={from:rionNow(),to:rionNow(),t0:-1e9};   // 색 바뀜 (from → to)
 const SKY={night:[[18,20,52],[70,66,120]],day:[[150,200,245],[236,232,250]],sunset:[[120,96,170],[255,190,150]]};
 
@@ -1078,7 +1091,30 @@ const FACE={b:'#ffb3b3',r:'#b5ebb0',g:'#b3d9ff'};
 // 칸 = 내 코스에 담은 곳 + 이미 도장 찍은 곳만. 순서: 찍은 도장(찍은 차례) → 코스에서 아직 안 찍은 곳. 켜진 칸은 늘 왼쪽부터 채워지고 리온은 그 끝에 섬
 const qOrder=()=>{const o=[...got];(AIC||sortP(mine)).map(stampKey).forEach(k=>{if(!o.includes(k))o.push(k)});return o};
 let qPos=-1;
-function qLayout(){const ord=qOrder(),T=ord.length,n=got.size,
+/* PC: 왼쪽 세로 도장 바. 칸 사이는 72px, 화면이 낮으면 좁아짐 */
+function qLayoutPC(){const ord=qOrder(),T=ord.length,n=got.size,e=44,gap=T?Math.min(72,(innerHeight-120-e*2)/T):0,Ht=e*2+T*gap,yAt=i=>e+(i-1)*gap;
+ $('qtrack').style.height=Ht+'px';
+ {const tk=$('qticks');while(tk.children.length<T)tk.insertAdjacentHTML('beforeend','<img class="qtick px" alt="">');while(tk.children.length>T)tk.lastElementChild.remove()}
+ [...$('qticks').children].forEach((t,i)=>{const on=got.has(ord[i]),u=`img/smooth/${on?GK[SGRP[ord[i]]].face:'white'}-idle.png`;t.style.bottom=yAt(i+1)+'px';if(!t.src.endsWith(u))t.src=u;t.classList.toggle('on',on);t.title=sName(ord[i])});
+ $('qgoal').style.bottom=yAt(T+1)+'px';$('qgoal').classList.toggle('on',T>0&&n>=T);
+ const y=yAt(Math.min(n+1,T+1));$('qfill').style.height=y+36+'px';
+ {const rk=rionNow().key;$('qimg').src=`img/smooth/${rk==='white'&&n?GK[SGRP[[...got].pop()]].face:rk}-idle.png`}
+ $('qtrack').setAttribute('aria-label',`도장 ${n}개 / ${T}개 · 도장판 열기`);$('qtrack').title='도장판 열기';
+ return y}
+function qMovePC(animate,noPop){const kn=$('qknob'),y=qLayoutPC();
+ if(!animate||qPos<0||CALM||y===qPos){kn.style.bottom=y+'px';qPos=y;return}
+ const from=qPos;qPos=y;kn.style.bottom=y+'px';kn.style.transition='none';
+ const B=v=>(from+(y-from)*v)+'px';   // 웅크렸다 → 쭉 늘어나며 칸보다 높이 → 철퍼덕 → 제자리
+ kn.animate([
+  {offset:0,  bottom:B(0),   transform:'scale(1,1)',easing:'ease-out'},
+  {offset:.2, bottom:B(0),   transform:'scale(1.18,.8)',easing:'cubic-bezier(.2,.7,.4,1)'},
+  {offset:.52,bottom:B(1.28),transform:'scale(.88,1.15)',easing:'cubic-bezier(.6,0,.8,.4)'},
+  {offset:.72,bottom:B(1),   transform:'scale(1.22,.78)',easing:'ease-out'},
+  {offset:.86,bottom:B(1),   transform:'scale(.94,1.07)',easing:'ease-in-out'},
+  {offset:1,  bottom:B(1),   transform:'scale(1,1)'}],{duration:680}).onfinish=()=>{kn.style.transition=''};
+ const t=!noPop&&$('qticks').children[got.size-1];if(t)setTimeout(()=>{t.classList.add('pop');setTimeout(()=>t.classList.remove('pop'),350)},480)}
+function qReset(){for(const el of [$('qtrack'),$('qfill'),$('qgoal'),$('qknob'),...$('qticks').children])for(const k of ['left','bottom','width','height'])el.style[k]='';qPos=-1}   // PC ↔ 모바일로 바뀔 때
+function qLayout(){if(PC)return qLayoutPC();const ord=qOrder(),T=ord.length,n=got.size,
   Wt=Math.min($('quest').clientWidth-32,340,Math.max(60,44+T*32));   // 칸 하나에 32px만 → 담은 만큼만 짧게   // 담은 곳 수만큼만 바가 늘어남 (안 담으면 짧게)
  $('qtrack').style.width=Wt+'px';
  {const tk=$('qticks');while(tk.children.length<T)tk.insertAdjacentHTML('beforeend','<img class="qtick px" alt="">');while(tk.children.length>T)tk.lastElementChild.remove()}
@@ -1087,10 +1123,10 @@ function qLayout(){const ord=qOrder(),T=ord.length,n=got.size,
  $('qgoal').style.left=xAt(T+1)+'px';$('qgoal').classList.toggle('on',T>0&&n>=T);
  const x=xAt(Math.min(n+1,T+1));   // 리온은 다음에 찍을 빈 칸 위에 섬 (다 찍으면 맨 끝)
  $('qfill').style.width=Math.max(0,x+10)+'px';
- {const rk=rionNow().key;$('qimg').src=`img/smooth/${rk==='white'&&n?'yellow':rk}-idle.png`}
+ {const rk=rionNow().key;$('qimg').src=`img/smooth/${rk==='white'&&n?GK[SGRP[[...got].pop()]].face:rk}-idle.png`}
  $('qtrack').setAttribute('aria-label',`도장 ${n}개 / ${T}개 · 도장판 열기`);
  return x}
-function qMove(animate,noPop){const kn=$('qknob'),x=qLayout();
+function qMove(animate,noPop){if(PC)return qMovePC(animate,noPop);const kn=$('qknob'),x=qLayout();
  if(!animate||qPos<0||CALM||x===qPos){kn.style.left=x+'px';qPos=x;return}
  const from=qPos;qPos=x;kn.style.left=x+'px';
  // 전구가 통통 뛰어서 한 칸 앞으로
@@ -1121,7 +1157,7 @@ setInterval(nudgeHop,6000);
 $('qtrack').onclick=()=>{hideCoach();if(!barTapped){barTapped=1;store(K_TAP,1)}openCard()};
 /* 첫 화면 안내: 화면을 40% 어둡게 하고 맨 위 바(도장판)를 가리키는 말풍선. 아무 데나 누르면 사라짐 */
 function showCoach(){if(view!=='intro')return;const c=$('coach'),b=$('cbub'),r=$('qtrack').getBoundingClientRect(),a=$('app').getBoundingClientRect();
- b.style.left=(r.left+r.width/2-a.left)+'px';b.style.top=(r.bottom-a.top+14)+'px';c.hidden=false;$('quest').classList.add('lift');requestAnimationFrame(()=>requestAnimationFrame(()=>c.classList.add('on')))}
+ b.style.left=(PC?r.right-a.left+20:r.left+r.width/2-a.left)+'px';b.style.top=(PC?r.top+r.height/2-a.top:r.bottom-a.top+14)+'px';c.hidden=false;$('quest').classList.add('lift');requestAnimationFrame(()=>requestAnimationFrame(()=>c.classList.add('on')))}
 function hideCoach(){const c=$('coach');if(c.hidden)return;c.classList.remove('on');setTimeout(()=>{c.hidden=true;$('quest').classList.remove('lift')},350)}
 $('coach').onclick=hideCoach;
 
@@ -1203,7 +1239,7 @@ function vCourse(){const a=sortP(mine),e=a.length>=2?walkEta(a):null;
  <div class="map" id="map"><div class="bg" id="mapbg"></div><svg id="mapsvg"></svg><button class="fsbtn" data-mapfs aria-label="지도 크게 보기">⤢ 크게 보기</button><span class="cp">© OpenStreetMap</span></div>
  ${e?`<div class="eta"><b>걸어서 약 ${e.min}분</b><span>${e.km}km · 어림 시간이에요</span></div><div class="links"><a class="n" href="${nRoute(a)}" target="_blank" rel="noopener">네이버지도 길안내</a><a class="k" href="${kRoute(a)}" target="_blank" rel="noopener">카카오맵 길안내</a></div>`:'<p class="lead">두 곳 이상 담으면 전체 길안내를 열 수 있어요.</p>'}
  <div class="redo">${a.length>=2?'<button class="btn2" data-restart>시작 장소 바꾸기</button>':''}<button class="btn2" data-edit>코스 바꾸기</button><button class="btn2" data-new>처음부터 다시</button></div>
- <button class="gdcard" data-goods><span class="gt"><b>기획전 굿즈 보기</b><small>${GOODS.length}가지 모아 보기</small></span><span class="gth">${GOODS.slice(0,3).map(([f,n])=>`<img src="goods/${f}.webp?v=12" alt="" loading="lazy">`).join('')}</span><span class="go">›</span></button>`]}
+ <button class="gdcard" data-goods><span class="gt"><b>기획전 굿즈 보기</b><small>${GOODS.length}가지 모아 보기</small></span><span class="gth">${GOODS.slice(0,3).map(([f,n])=>`<img src="goods/${f}.webp?v=13" alt="" loading="lazy">`).join('')}</span><span class="go">›</span></button>`]}
 after.course=()=>{requestAnimationFrame(drawMap);meAuto()};
 
 /* =====================================================================
@@ -1285,7 +1321,7 @@ $('panel').addEventListener('click',e=>{if(e.target.closest('#map')&&!e.target.c
  else if('mapfs' in d){openMapFS()}
  else if('goods' in d){sheetFor={t:'goods'};renderSheet(true)}
  else if('edit' in d){setDone(false);step=0;rcat='food';goU(1);setView('pick')}
- else if('new' in d){setDone(false);mine=[];saveC();startId=null;saveStart();goU(0);setView('how')}});
+ else if('new' in d){setDone(false);mine=[];saveC();startId=null;saveStart();qMove(false);goU(0);setView('how')}});
 $('pdock').addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;const d=t.dataset;
  if(view==='story'&&('snext' in d||'sprev' in d)){si=Math.max(0,Math.min(STORY.length-1,si+('snext' in d?1:-1)));goU(0);setView('story',{force:1});return}
  if('next' in d){if(step<2){step++;goU(step+1);setView('pick',{force:1})}else if(mine.length>=2)setView('start');else toCourse()}
@@ -1385,12 +1421,12 @@ function placeHTML(id){const p=PID[id],gk=GK[p.k],c=pc(p.k),m=MORE[id],on=mine.i
 function groupHTML(sk){const cat=sk==='dfood'?'food':'cafe',list=PL.r.filter(p=>p.cat===cat);
  return `<span class="pill" style="--c:${PAL.r}">먹고</span><div class="shd"><div><h3 id="stitle">${SNAME[sk]}</h3><p class="area">동명동 ${cat==='food'?'음식점':'카페'} 아무 곳에서나 도장을 찍어요</p></div>${stampBtn(sk)}</div><ul class="picks">${list.map(p=>`<li><div><b>${esc(p.name)}</b><span>${esc(p.menu)}</span><p>${esc(p.d)}</p></div><button data-open="${p.id}">보기</button></li>`).join('')}</ul>`}
 function cardHTML(){const inC=new Set(mine.map(stampKey));
- return `<h3 id="stitle">도장판 ${got.size} / ${STAMP.length}</h3><p class="area">노란 테두리는 내 코스에 있는 곳이에요. 도장을 찍을 때마다 맨 위 바에서 리온이 한 칸씩 나아가요.</p><div class="scard" style="margin-top:14px">
+ return `<h3 id="stitle">도장판 ${got.size} / ${STAMP.length}</h3><p class="area">노란 테두리는 내 코스에 있는 곳이에요. 도장을 찍을 때마다 ${PC?'왼쪽':'맨 위'} 바에서 리온이 한 칸씩 나아가요.</p><div class="scard" style="margin-top:14px">
  ${GO.map(gq=>{const ks=STAMP.filter(k=>SGRP[k]===gq);return `<div class="grp" style="--c:${PAL[gq]}"><h4><i></i>${GK[gq].t}<small>${ks.filter(k=>got.has(k)).length} / ${ks.length}</small></h4><div class="cells">${ks.map(k=>{const on=got.has(k);return `<button class="cell${on?' got':''}${inC.has(k)?' mine':''}" style="--c:${PAL[gq]}" data-cell="${k}">${on?`<img class="px" src="img/smooth/${GK[gq].face}-idle.png" alt="">`:`<span class="cface" data-stamp="${k}" role="button" aria-label="${sName(k)} 도장 찍기"><img class="px" src="img/smooth/white-idle.png" alt=""></span>`}<b>${sName(k)}</b><small>${on?'도장 완료':'장소 보기'}</small></button>`}).join('')}</div></div>`}).join('')}
  <p style="font-size:13px;text-align:center;margin-top:4px">${got.size===STAMP.length?'도장을 다 모았어요! 함께 걸어 줘서 고마워요.':`${STAMP.length-got.size}곳 더 남았어요.`}</p></div>
  <p class="priv">위치는 도장 찍을 때만 확인하고 저장하거나 보내지 않아요. 도장은 이 휴대폰에만 남아요.</p>`}
 function goodsHTML(){return `<h3 id="stitle">기획전 굿즈</h3><p class="area">굿즈를 누르면 3D로 돌려 볼 수 있어요.<br>파는 곳은 아직 정해지지 않았어요.</p>
- <div class="gdgrid">${GOODS.map(([f,n,,w,z],i)=>`<button class="gd3" data-g3="${i}" aria-label="${n}${z?' '+z:''} ${w}, 3D로 보기"><figure><span class="im"><img src="goods/${f}.webp?v=12" alt="" loading="lazy"><i>3D 보기</i></span><figcaption>${n}${z?` <small>(${z})</small>`:''}<br><b class="won">${w}</b></figcaption></figure></button>`).join('')}</div>`}
+ <div class="gdgrid">${GOODS.map(([f,n,,w,z],i)=>`<button class="gd3" data-g3="${i}" aria-label="${n}${z?' '+z:''} ${w}, 3D로 보기"><figure><span class="im"><img src="goods/${f}.webp?v=13" alt="" loading="lazy"><i>3D 보기</i></span><figcaption>${n}${z?` <small>(${z})</small>`:''}<br><b class="won">${w}</b></figcaption></figure></button>`).join('')}</div>`}
 function openPlace(id){sheetFor={t:'p',id};renderSheet(true)}
 function openCard(){sheetFor={t:'c'};renderSheet(true)}
 function renderSheet(top){const s=sheetFor;if(!s)return;$('sbody').innerHTML=s.t==='p'?placeHTML(s.id):s.t==='g'?groupHTML(s.id):s.t==='goods'?goodsHTML():cardHTML();$('sheet').classList.add('on');$('dim').classList.add('on');if(top)$('sheet').scrollTop=0}
@@ -1487,7 +1523,7 @@ PN.addEventListener('click',e=>{if(noClick){e.stopPropagation();e.preventDefault
 // 버튼을 누를 때 브라우저가 화면 전체를 위로 밀어 올리지 않게 (리온 발이 잘려 보이던 원인)
 $('app').addEventListener('scroll',()=>{if($('app').scrollTop)$('app').scrollTop=0});
 PN.classList.remove('in');sy=PC?closedY():innerHeight;sheetApply();
-PCQ.addEventListener('change',e=>{const open=sGoal<=0;PC=e.matches;document.documentElement.classList.toggle('desk',PC);PN.classList.remove('tall');PCX=bw/2|0;sRun++;sGoal=sy=open?0:closedY();sv=0;sheetApply();resize();qMove(false)});   // 창 크기를 바꿔 PC ↔ 모바일로 넘어갈 때
+PCQ.addEventListener('change',e=>{const open=sGoal<=0;PC=e.matches;document.documentElement.classList.toggle('desk',PC);PN.classList.remove('tall');PCX=bw/2|0;sRun++;sGoal=sy=open?0:closedY();sv=0;sheetApply();resize();qReset();qMove(false)});   // 창 크기를 바꿔 PC ↔ 모바일로 넘어갈 때
 if(PC)$('grab').setAttribute('aria-label','패널 닫기'),$('grab').title='패널 닫기',HOME.title='패널 열기';
 
 /* =====================================================================
