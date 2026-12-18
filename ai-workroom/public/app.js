@@ -22,10 +22,17 @@ const P = {
   file: 'M14 3H6v18h12V7zM14 3v4h4',
   link: 'M10 14a3.5 3.5 0 0 0 5 0l4-4a3.5 3.5 0 0 0-5-5l-.5.5M14 10a3.5 3.5 0 0 0-5 0l-4 4a3.5 3.5 0 0 0 5 5l.5-.5',
   check: 'M5 12l5 5 10-10', up: 'm6 15 6-6 6 6', down: 'm6 9 6 6 6-6',
+  gear: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z',
+  plug: 'M9 7V3M15 7V3M6 7h12v4a6 6 0 0 1-12 0zM12 17v4',
+  folder: 'M3 6a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z',
+  dots: 'M5 12h.01M12 12h.01M19 12h.01',
+  target: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 12h.01',
+  history: 'M3 12a9 9 0 1 0 3-6.7M3 4v4h4M12 8v4l3 2',
+  calendar: 'M4 5h16v15H4zM4 10h16M8 3v4M16 3v4',
 };
 const ic = (n, s = 18) => n === 'stop'
   ? `<svg class="ico" width="${s}" height="${s}" viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="2" fill="currentColor"/></svg>`
-  : `<svg class="ico" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${n === 'grip' ? 3 : 2}" stroke-linecap="round" stroke-linejoin="round"><path d="${P[n]}"/></svg>`;
+  : `<svg class="ico" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${n === 'grip' || n === 'dots' ? 3 : 2}" stroke-linecap="round" stroke-linejoin="round"><path d="${P[n]}"/></svg>`;
 
 // ---------- 상태 ----------
 const $ = s => document.querySelector(s);
@@ -37,6 +44,7 @@ const S = {
   memos: JSON.parse(localStorage.getItem('memos') || '[]'),
   secs: JSON.parse(localStorage.getItem('secs') || '{}'),
   search: { on: false, q: '', hits: [], i: 0 },
+  view: localStorage.getItem('view') || 'talk', conns: {},
 };
 const room = () => S.rooms.find(r => r.id === S.cur);
 const member = id => (S.config.members || []).find(m => m.id === id);
@@ -98,37 +106,68 @@ function fmt(text) {
 const hhmm = ts => { const d = new Date(ts); const h = d.getHours(); return `${h < 12 ? '오전' : '오후'} ${h % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}`; };
 const fmtNum = n => n >= 1000 ? (n / 1000).toFixed(n >= 10000 ? 0 : 1) + 'k' : String(n);
 
-// ---------- 사이드바 ----------
-function sec(key, title, icon, right, body) {
-  const closed = S.secs[key] ? ' closed' : '';
-  return `<div class="sec${closed}" data-sec="${key}"><div class="sec-h"><span class="l">${icon ? ic(icon, 16) : ''}${title}</span><span class="r">${right || ''}<span class="chev">${ic('chev', 16)}</span></span></div><div class="sec-b">${body}</div></div>`;
+// ---------- 사이드바 (아이콘 줄에서 고른 메뉴만 보여줌) ----------
+const VIEWS = { talk: ['chat', '톡방'], board: ['notes', '프로젝트 보드'], drawer: ['drawer', '서랍'], link: ['plug', '연결'] };
+const SLOGO = n => `<img class="slogo" src="https://cdn.jsdelivr.net/npm/simple-icons@latest/icons/${n}.svg" alt="">`;
+const LINK_IC = { folder: ic('folder', 16), github: SLOGO('github'), notion: SLOGO('notion') };
+function renderRail() {
+  document.querySelectorAll('.ri[data-pane]').forEach(b => { if (!b.innerHTML) b.innerHTML = ic(VIEWS[b.dataset.pane][0], 19); b.classList.toggle('on', b.dataset.pane === S.view && !$('#app').classList.contains('collapsed')); });
+  document.querySelectorAll('.ri[data-icon]').forEach(b => { if (!b.innerHTML) b.innerHTML = ic(b.dataset.icon, 19); });
+}
+function stack(r) {
+  return `<span class="stk">${r.members.map(id => { const m = member(id); return m ? avatar(m, 18) : ''; }).join('')}</span>`;
 }
 function renderSide() {
-  const c = S.config;
+  const c = S.config, r = room();
   $('#wrName').textContent = c.workroomName;
-  document.title = c.workroomName;
-  const mem = c.members.map(m => { const st = (S.status[m.id] || { state: 'unknown' }).state; return `<div class="mwrap tip" data-member="${m.id}" data-tip="${esc(m.name)}">${avatar(m, 30)}<span class="dot ${st}"></span></div>`; }).join('');
-  const rl = S.rooms.map(r => `<div class="item${r.id === S.cur ? ' sel' : ''}" data-room="${r.id}"><span class="nm">${esc(r.name)}</span><span class="dots">${S.unread[r.id] ? `<b style="font-size:11px;background:#E24B4A;color:#fff;border-radius:9px;padding:0 6px;margin-right:4px">${S.unread[r.id]}</b>` : ''}${r.members.map(id => { const m = member(id); return m ? `<i style="background:${esc(m.color)}"></i>` : ''; }).join('')}</span></div>`).join('') || '<div class="item" style="color:var(--sub);cursor:default">아직 톡방이 없어요</div>';
-  const bl = S.rooms.map(r => `<div class="item board" data-board="${r.id}"><span class="nm">${esc(r.name)}</span></div>`).join('') || '<div class="item" style="color:var(--sub);cursor:default">톡방을 만들면 생겨요</div>';
-  $('#sideScroll').innerHTML =
-    sec('members', 'AI 멤버', '', `<button class="ibtn" data-act="addMember" title="AI 추가" style="width:24px;height:24px">${ic('plus', 15)}</button>`, `<div class="members">${mem}</div>`) +
-    sec('rooms', '톡방', 'chat', `<button class="ibtn" data-act="newRoom" title="새 톡방" style="width:24px;height:24px">${ic('plus', 15)}</button>`, rl) +
-    sec('boards', '프로젝트 보드', 'notes', '', bl) +
-    `<div class="sec"><div class="sec-h" data-act="cleanup"><span class="l">${ic('broom', 16)}기록 정리</span></div></div>`;
-  renderUsage();
+  document.title = r ? `${r.name} · ${c.workroomName}` : c.workroomName;
+  $('#members').innerHTML = c.members.map(m => { const st = (S.status[m.id] || { state: 'unknown' }).state; return `<div class="mwrap tip" data-member="${m.id}" data-tip="${esc(m.name)}">${avatar(m, 26)}<span class="dot ${st}"></span></div>`; }).join('')
+    + `<button class="mwrap add tip" data-act="addMember" data-tip="AI 추가">${ic('plus', 13)}</button>`;
+  let h = '';
+  if (S.view === 'talk') {
+    h = `<div class="lab">톡방</div>` + S.rooms.map(x => `<div class="item${x.id === S.cur ? ' sel' : ''}" data-room="${x.id}"><span class="nm">${esc(x.name)}</span><span class="r">${S.unread[x.id] ? `<b class="badge">${S.unread[x.id]}</b>` : stack(x)}</span></div>`).join('')
+      + `<div class="item dim" data-act="newRoom">${ic('plus', 16)}새 톡방</div>`;
+  } else if (S.view === 'board') {
+    h = `<div class="lab">프로젝트 보드</div>` + (S.rooms.map(x => {
+      const head = `<div class="item${x.id === S.cur ? ' sel' : ''}" data-board="${x.id}">${ic('file', 16)}<span class="nm">${esc(x.name)}</span></div>`;
+      if (x.id !== S.cur) return head;
+      const subs = [['target', '목표', '#D85A30'], ['users', '담당', '#1D9E75'], ['history', '최근 변경', '#378ADD'], ['calendar', '지난 요약', '#7F77DD']];
+      return head + `<div class="tree">${subs.map(([i, n, col]) => `<div class="item" data-board="${x.id}"><span style="color:${col};display:flex">${ic(i, 15)}</span>${n}</div>`).join('')}</div>`;
+    }).join('') || '<div class="item dim">톡방을 만들면 생겨요</div>');
+  } else if (S.view === 'drawer') {
+    const files = S.msgs.flatMap(m => m.files || []);
+    const nImg = files.filter(f => /\.(png|jpe?g|gif|webp)$/i.test(f)).length;
+    const nLink = new Set(S.msgs.flatMap(m => m.text.match(/https?:\/\/[^\s<>"')]+/g) || [])).size;
+    const row = (tab, icn, n, cnt) => `<div class="item" data-act="openDrawer" data-tab="${tab}">${ic(icn, 16)}${n}<span class="r">${cnt ?? ''}</span></div>`;
+    h = r ? `<div class="lab">서랍 · ${esc(r.name)}</div>` + row('img', 'photo', '사진', nImg) + row('file', 'file', '파일', files.length - nImg) + row('link', 'link', '링크', nLink) + row('arc', 'drawer', '보관함', '')
+      : '<div class="lab">서랍</div><div class="item dim">톡방을 먼저 골라 주세요</div>';
+  } else if (S.view === 'link') {
+    const acct = (svc, n) => { const st = (S.conns || {})[svc] || {}; return `<div class="item" data-act="connAcct" data-id="${svc}">${SLOGO(svc)}${n}<span class="r">${st.on ? '키 있음' : (svc === 'github' ? '키 없음' : '키 필요')}</span></div>`; };
+    h = `<div class="lab">계정</div>` + acct('github', 'GitHub') + acct('notion', 'Notion');
+    if (r) {
+      h += `<div class="lab">이 톡방에 연결한 자료</div>` + (r.links || []).map(x => `<div class="item" data-act="linkMenu" data-id="${x.id}">${LINK_IC[x.type]}<span class="nm">${esc(x.label || x.value)}</span><span class="r">${x.error ? `<span class="err">${ic('x', 14)}</span>` : ''}</span></div>`).join('')
+        + `<div class="item dim" data-act="addLink">${ic('plus', 16)}자료 연결 (폴더 · GitHub · Notion)</div>`;
+    }
+  }
+  $('#sideScroll').innerHTML = h;
+  const p = c.profile || { name: '나', role: '' };
+  $('#me').innerHTML = `${p.avatar ? `<div class="av" style="width:30px;height:30px"><img class="photo" src="${esc(p.avatar)}" alt=""></div>` : `<div class="av" style="width:30px;height:30px;background:#C4E992;color:#27500A;font-size:13px">${esc(p.name.slice(0, 1))}</div>`}<div class="who"><b>${esc(p.name)}</b><span>${esc(p.role || '')}</span></div><span class="more">${ic('dots', 16)}</span>`;
+  renderRail(); renderUsage();
 }
-function renderUsage() {
+function usageRows() {
   const c = S.config;
-  const bars = c.members.map(m => {
+  return c.members.map(m => {
     const g = c.goals[m.id] || { unit: 'tokens', limit: 200000 };
     const u = S.usage[m.id] || { tokens: 0, calls: 0 };
     const val = g.unit === 'calls' ? u.calls : u.tokens;
-    const pct = Math.min(100, Math.round(val / g.limit * 100));
-    const label = g.unit === 'calls' ? `${u.calls}/${g.limit}회` : `${pct}%`;
-    const tipTxt = g.unit === 'calls' ? `오늘 ${u.calls}회 / 하루 ${g.limit}회` : `오늘 ${u.tokens.toLocaleString()} / 목표 ${g.limit.toLocaleString()} 토큰 (${u.calls}회)`;
-    return `<div class="ubar tip" data-tip="${esc(tipTxt)}"><div class="t"><span>${esc(m.name)}</span><span>${label}</span></div><div class="track"><div class="fill" style="width:${pct}%;background:${esc(m.color)}"></div></div></div>`;
-  }).join('');
-  $('#usage').innerHTML = `<div class="sec-h" data-act="goals" title="하루 목표 바꾸기"><span class="l">${ic('chart', 16)}오늘 사용량</span></div>${bars}`;
+    return { m, g, u, pct: Math.min(100, Math.round(val / g.limit * 100)) };
+  });
+}
+function renderUsage() {
+  const rows = usageRows();
+  const top = rows.reduce((a, b) => b.pct > a.pct ? b : a, { pct: 0, m: { color: '#D85A30' } });
+  const C = 2 * Math.PI * 7, len = C * top.pct / 100;
+  $('#usage').innerHTML = `<svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="7" fill="none" stroke="var(--line)" stroke-width="2.5"/><circle cx="9" cy="9" r="7" fill="none" stroke="${esc(top.m.color)}" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="${len.toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 9 9)" ${top.pct ? '' : 'opacity="0"'}/></svg><b>오늘 사용량</b><span class="pct">${top.pct}%</span>`;
 }
 
 // ---------- 채팅 ----------
@@ -419,7 +458,71 @@ async function saveMessage(m, anchor) {
 
 // ---------- 동작 ----------
 const actions = {
-  toggleSide() { $('#app').classList.toggle('collapsed'); localStorage.setItem('collapsed', $('#app').classList.contains('collapsed') ? '1' : ''); setTimeout(() => shapeAll(document), 50); },
+  toggleSide() { $('#app').classList.toggle('collapsed'); localStorage.setItem('collapsed', $('#app').classList.contains('collapsed') ? '1' : ''); renderRail(); setTimeout(() => shapeAll(document), 50); },
+  setView(v) {
+    const app = $('#app');
+    if (app.classList.contains('collapsed')) { app.classList.remove('collapsed'); localStorage.setItem('collapsed', ''); setTimeout(() => shapeAll(document), 50); }
+    else if (S.view === v) return actions.toggleSide();
+    S.view = v; localStorage.setItem('view', v); renderSide();
+  },
+  openDrawer(el) { S.drawerTab = el.dataset.tab; $('#drawer').classList.add('show'); renderDrawer(); },
+  settings(el) {
+    const p = pop(`<button data-a="rn">${ic('pencil', 16)}작업실 이름 바꾸기</button><button data-a="goal">${ic('chart', 16)}하루 사용량 목표</button><button data-a="noti">${ic('refresh', 16)}AI 연결 다시 확인</button>`, el, { menu: true });
+    p.querySelector('[data-a=rn]').onclick = () => actions.renameWr(el);
+    p.querySelector('[data-a=goal]').onclick = () => actions.goals(el);
+    p.querySelector('[data-a=noti]').onclick = async () => { closePop(); toast('연결 확인 중…'); S.status = await api('/api/status', { body: {} }); renderSide(); };
+  },
+  usagePop(el) {
+    const bars = usageRows().map(({ m, g, u, pct }) => {
+      const label = g.unit === 'calls' ? `${u.calls}/${g.limit}회` : `${pct}%`;
+      return `<div class="ubar" title="오늘 ${u.tokens.toLocaleString()} / 목표 ${g.limit.toLocaleString()} 토큰 (${u.calls}회)"><div class="t"><span>${esc(m.name)}</span><span>${label}</span></div><div class="track"><div class="fill" style="width:${pct}%;background:${esc(m.color)}"></div></div></div>`;
+    }).join('');
+    const p = pop(`<h3>${ic('chart', 17)}오늘 사용량</h3><p>작업실에서 쓴 양만 세요. 데스크앱 등에서 쓴 양은 안 들어가요.</p>${bars}<div class="btns"><button class="btn" data-g>목표 바꾸기</button><button class="btn pri" data-x>닫기</button></div>`, el);
+    p.querySelector('[data-x]').onclick = closePop; p.querySelector('[data-g]').onclick = () => actions.goals(el);
+  },
+  meMenu(el) {
+    const pr = S.config.profile || {};
+    const p = pop(`<button data-a="nm">${ic('pencil', 16)}이름 바꾸기</button><button data-a="role">${ic('pencil', 16)}한 줄 소개 바꾸기</button><button data-a="photo">${ic('photo', 16)}프로필 사진 바꾸기</button>${pr.avatar ? `<button data-a="reset">${ic('refresh', 16)}사진 지우기</button>` : ''}`, el, { menu: true });
+    p.querySelector('[data-a=nm]').onclick = () => askText('내 이름', pr.name || '', el, v => api('/api/config', { body: { profile: { name: v } } }));
+    p.querySelector('[data-a=role]').onclick = () => askText('한 줄 소개', pr.role || '', el, v => api('/api/config', { body: { profile: { role: v } } }), '소개');
+    p.querySelector('[data-a=photo]').onclick = () => { closePop(); const f = document.createElement('input'); f.type = 'file'; f.accept = 'image/*'; f.onchange = async () => { const file = f.files[0]; if (!file) return; const ext = (file.name.split('.').pop() || 'png').toLowerCase(); await api(`/api/profile/avatar?ext=${ext}`, { method: 'POST', body: file, raw: true }); }; f.click(); };
+    const rs = p.querySelector('[data-a=reset]'); if (rs) rs.onclick = async () => { closePop(); await api('/api/config', { body: { profile: { resetAvatar: true } } }); };
+  },
+  connAcct(el, svc) {
+    const st = (S.conns || {})[svc] || {};
+    const guide = svc === 'github'
+      ? '공개 저장소는 키 없이 읽을 수 있어요. 비공개 저장소를 읽으려면 GitHub → Settings → Developer settings → Personal access tokens → Fine-grained tokens에서 키를 만들어 넣어 주세요. 권한은 Contents: Read-only 하나면 돼요.'
+      : 'Notion → 설정 → 연결 → 통합 개발(또는 notion.so/profile/integrations)에서 내부 연결을 하나 만들고, 나온 키를 넣어 주세요. 그다음 읽게 할 페이지에서 ⋯ → 연결 → 방금 만든 연결을 추가해야 그 페이지만 읽혀요.';
+    const p = pop(`<h3>${SLOGO(svc)}${svc === 'github' ? 'GitHub' : 'Notion'} 키</h3><p>${guide}</p>${st.on ? `<p>지금: <b>${esc(st.who || '연결됨')}</b>로 연결돼 있어요.</p>` : ''}<label>키 (이 PC의 작업실 데이터 폴더에만 저장돼요)</label><input type="password" autocomplete="off" placeholder="${st.on ? '새 키로 바꾸려면 입력' : '키 붙여넣기'}"><div class="btns">${st.on ? '<button class="btn dan" data-del>키 지우기</button>' : ''}<button class="btn" data-x>취소</button><button class="btn pri" data-ok>저장</button></div>`, el);
+    const inp = p.querySelector('input'); inp.focus();
+    p.querySelector('[data-x]').onclick = closePop;
+    const dl = p.querySelector('[data-del]'); if (dl) dl.onclick = async () => { closePop(); S.conns = await api('/api/connections', { body: { service: svc, token: '' } }); renderSide(); toast('키를 지웠어요'); };
+    p.querySelector('[data-ok]').onclick = async () => {
+      const token = inp.value.trim(); if (!token) return toast('키를 넣어 주세요');
+      closePop(); toast('확인 중…');
+      try { S.conns = await api('/api/connections', { body: { service: svc, token } }); renderSide(); toast('연결했어요'); } catch (e) { toast(e.message); }
+    };
+  },
+  addLink(el) {
+    const r = room(); if (!r) return;
+    const ph = { folder: 'C:\\Users\\...\\폴더 (전체 경로)', github: 'github.com/이름/저장소', notion: 'Notion 페이지 주소' };
+    const p = pop(`<h3>${ic('plug', 17)}자료 연결</h3><p>AI가 질문에 필요할 때만 열어서 읽어요. 읽기만 하고 고치지 않아요.</p><label>종류</label><select><option value="folder">이 PC 폴더</option><option value="github">GitHub 저장소</option><option value="notion">Notion 페이지 (하위 페이지까지)</option></select><label>주소</label><input type="text" placeholder="${ph.folder}"><div class="btns"><button class="btn" data-x>취소</button><button class="btn pri" data-ok>연결</button></div>`, el);
+    const sel = p.querySelector('select'), inp = p.querySelector('input');
+    sel.onchange = () => inp.placeholder = ph[sel.value];
+    p.querySelector('[data-x]').onclick = closePop;
+    p.querySelector('[data-ok]').onclick = async () => {
+      const value = inp.value.trim(); if (!value) return toast('주소를 적어 주세요');
+      closePop(); toast(sel.value === 'folder' ? '연결 중…' : '받아오는 중… (조금 걸릴 수 있어요)');
+      try { await api(`/api/rooms/${r.id}/links`, { body: { type: sel.value, value } }); toast('연결했어요'); } catch (e) { toast(e.message); }
+    };
+  },
+  linkMenu(el, id) {
+    const r = room(); const x = (r.links || []).find(y => y.id === id); if (!x) return;
+    const when = x.syncedAt ? new Date(x.syncedAt).toLocaleString('ko-KR') : '';
+    const p = pop(`<div class="note"><b style="color:var(--text)">${esc(x.label || x.value)}</b><br>${x.error ? '<span style="color:var(--danger)">' + esc(x.error) + '</span>' : (x.type === 'folder' ? esc(x.value) : `${x.count ?? 0}개 파일 · ${esc(when)} 받음`)}</div>${x.type !== 'folder' ? `<button data-a="sync">${ic('refresh', 16)}지금 새로 받기</button>` : ''}<button data-a="del" style="color:var(--danger)">${ic('trash', 16)}연결 끊기</button>`, el, { menu: true });
+    const sy = p.querySelector('[data-a=sync]'); if (sy) sy.onclick = async () => { closePop(); toast('받아오는 중…'); try { await api(`/api/rooms/${r.id}/links/${id}/sync`, { body: {} }); toast('새로 받았어요'); } catch (e) { toast(e.message); } };
+    p.querySelector('[data-a=del]').onclick = async () => { closePop(); await api(`/api/rooms/${r.id}/links/${id}`, { method: 'DELETE' }); };
+  },
   renameWr(el) { askText('작업실 이름 바꾸기', S.config.workroomName, el, async v => { await api('/api/config', { body: { workroomName: v } }); }); },
   renameRoom(el) { const r = room(); askText('톡방 이름 바꾸기', r.name, el, async v => { await api(`/api/rooms/${r.id}`, { method: 'PATCH', body: { name: v } }); }); },
   newRoom(el) {
@@ -484,7 +587,7 @@ const actions = {
     $('#searchBtn').classList.toggle('on', S.search.on);
     if (S.search.on) $('#searchInput').focus(); else { S.search.q = ''; $('#searchInput').value = ''; clearMarks(); $('#searchCnt').textContent = ''; }
   },
-  drawer() { const d = $('#drawer'); d.classList.toggle('show'); $('#drawerBtn').classList.toggle('on', d.classList.contains('show')); if (d.classList.contains('show')) renderDrawer(); },
+  drawer() { const d = $('#drawer'); d.classList.toggle('show'); if (d.classList.contains('show')) renderDrawer(); },
   async stop() { const r = room(); if (r) await api(`/api/rooms/${r.id}/stop`, { body: {} }); },
   reply(el, id) {
     const m = S.msgs.find(x => x.id === id); if (!m) return;
@@ -509,7 +612,7 @@ const actions = {
   },
   goals(el) {
     const rows = S.config.members.map(m => { const g = S.config.goals[m.id] || { unit: 'tokens', limit: 200000 }; return `<label>${esc(m.name)} 하루 목표 (${g.unit === 'calls' ? '회' : '토큰'})</label><input type="number" min="1" data-g="${m.id}" data-u="${g.unit}" value="${g.limit}">`; }).join('');
-    const p = pop(`<h3>${ic('chart', 17)}하루 목표 정하기</h3><p>Claude·GPT는 남은 한도를 정확히 알 수 없어서, 네가 정한 목표 대비 얼마나 썼는지로 보여줘요. Gemini는 하루 1,000회가 공식 한도예요.</p>${rows}<div class="btns"><button class="btn" data-x>취소</button><button class="btn pri" data-ok>저장</button></div>`, el);
+    const p = pop(`<h3>${ic('chart', 17)}하루 목표 정하기</h3><p>Claude·GPT는 남은 한도를 정확히 알 수 없어서, 네가 정한 목표 대비 얼마나 썼는지로 보여줘요. 실제 남은 한도는 각 앱의 사용량 화면에서 확인해 주세요.</p>${rows}<div class="btns"><button class="btn" data-x>취소</button><button class="btn pri" data-ok>저장</button></div>`, el);
     p.querySelector('[data-x]').onclick = closePop;
     p.querySelector('[data-ok]').onclick = async () => { const goals = {}; p.querySelectorAll('[data-g]').forEach(i => goals[i.dataset.g] = { unit: i.dataset.u, limit: +i.value }); closePop(); await api('/api/config', { body: { goals } }); };
   },
@@ -519,12 +622,11 @@ const actions = {
 };
 
 document.addEventListener('click', e => {
-  const v = e.target.closest('[data-view]');
+  const v = e.target.closest('img[data-view]');
   if (v) { const d = document.createElement('div'); d.className = 'viewer'; d.innerHTML = `<img src="${v.src}" alt="">`; d.onclick = () => d.remove(); document.body.appendChild(d); return; }
-  const secH = e.target.closest('.sec-h');
+  const vw = e.target.closest('[data-pane]'); if (vw) return actions.setView(vw.dataset.pane);
   const a = e.target.closest('[data-act]');
   if (a && actions[a.dataset.act]) { e.preventDefault(); return actions[a.dataset.act](a, a.dataset.id); }
-  if (secH && secH.parentElement.dataset.sec) { const k = secH.parentElement.dataset.sec; S.secs[k] = !S.secs[k]; localStorage.setItem('secs', JSON.stringify(S.secs)); secH.parentElement.classList.toggle('closed'); return; }
   const it = e.target.closest('[data-room]'); if (it) return loadRoom(it.dataset.room);
   const bd = e.target.closest('[data-board]'); if (bd) return openMemo({ kind: 'board', roomId: bd.dataset.board });
   const mw = e.target.closest('[data-member]'); if (mw) return actions.memberMenu(mw, mw.dataset.member);
@@ -539,7 +641,7 @@ document.addEventListener('keydown', e => {
 // ---------- 실시간 ----------
 async function refreshState() {
   const s = await api('/api/state');
-  S.config = s.config; S.rooms = s.rooms; S.status = s.status; S.usage = s.usage; S.busy = new Set(s.busy); S.home = s.home || '';
+  S.config = s.config; S.rooms = s.rooms; S.status = s.status; S.usage = s.usage; S.busy = new Set(s.busy); S.home = s.home || ''; S.conns = s.conns || {};
   renderSide(); renderHeader();
 }
 function notify(roomId, m) {
@@ -553,7 +655,7 @@ function connect() {
   es.onmessage = async ev => {
     const d = JSON.parse(ev.data);
     if (d.type === 'message') {
-      if (d.roomId === S.cur) { S.msgs.push(d.msg); renderMsgs(true); if ($('#drawer').classList.contains('show')) renderDrawer(); }
+      if (d.roomId === S.cur) { S.msgs.push(d.msg); renderMsgs(true); if ($('#drawer').classList.contains('show')) renderDrawer(); if (S.view === 'drawer') renderSide(); }
       else if (d.msg.role === 'ai') { S.unread[d.roomId] = (S.unread[d.roomId] || 0) + 1; renderSide(); }
       if (d.msg.role === 'ai' && !d.msg.status) notify(d.roomId, d.msg);
     } else if (d.type === 'typing') {
