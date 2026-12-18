@@ -6,8 +6,7 @@ import os, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 TEAM = os.path.join(os.environ["LOCALAPPDATA"], "AXC_team5", "조정민", "26.12.17", "mobile_merged", "index.html")
 s = open(TEAM, encoding="utf-8", newline="").read().replace("\r\n", "\n")
-from mobile_fixes import apply
-s, bad = apply(s)   # 모바일에도 같이 들어갈 수정 먼저
+bad = []
 def r(old, new):
     global s
     if s.count(old) != 1: bad.append((s.count(old), old[:90])); return
@@ -15,7 +14,7 @@ def r(old, new):
 
 CSS = open(os.path.join(HERE, "pc.css"), encoding="utf-8").read()
 r("</style>\n</head>", CSS + "</style>\n</head>")
-r("<title>다시 켜지는 하루 · 모바일 시안 v3</title>", "<title>다시 켜지는 하루 · PC 시안</title>")
+r("<title>다시 켜지는 하루 · 모바일 시안 v3</title>", "<title>다시 켜지는 하루</title>")
 # PC 여부: 화면을 그리기 전에 먼저 정함
 r("const $=id=>document.getElementById(id);",
   "const $=id=>document.getElementById(id);\n"
@@ -66,7 +65,7 @@ function qLayoutPC(){const ord=qOrder(),T=ord.length,n=got.size,e=44,gap=T?Math.
  [...$('qticks').children].forEach((t,i)=>{const on=got.has(ord[i]),u=`img/smooth/${on?GK[SGRP[ord[i]]].face:'white'}-idle.png`;t.style.bottom=yAt(i+1)+'px';if(!t.src.endsWith(u))t.src=u;t.classList.toggle('on',on);t.title=sName(ord[i])});
  $('qgoal').style.bottom=yAt(T+1)+'px';$('qgoal').classList.toggle('on',T>0&&n>=T);
  const y=yAt(Math.min(n+1,T+1));$('qfill').style.height=y+36+'px';
- {const rk=rionNow().key;$('qimg').src=`img/smooth/${rk==='white'&&n?GK[SGRP[[...got].pop()]].face:rk}-idle.png`}
+ {const rk=rionNow().key;$('qimg').src=`img/smooth/${rk==='white'&&n?'yellow':rk}-idle.png`}
  $('qtrack').setAttribute('aria-label',`도장 ${n}개 / ${T}개 · 도장판 열기`);$('qtrack').title='도장판 열기';
  return y}
 function qMovePC(animate,noPop){const kn=$('qknob'),y=qLayoutPC();
