@@ -58,7 +58,7 @@ input,textarea,select{font:inherit;color:inherit}
 .mwrap.add{width:26px;height:26px;border-radius:50%;border:1px dashed var(--line2);color:var(--muted);display:flex;align-items:center;justify-content:center}
 .mwrap.add:hover{color:var(--text);border-color:var(--sub)}
 .dot{position:absolute;right:-1px;bottom:-1px;width:9px;height:9px;border-radius:50%;border:2px solid var(--panel)}
-.dot.ok{background:#1D9E75}.dot.auth,.dot.error,.dot.missing{background:#E24B4A}.dot.unknown{background:#B4B2A9}
+.dot.ok{background:#1D9E75}.dot.full{background:#EF9F27}.dot.auth,.dot.error,.dot.missing{background:#E24B4A}.dot.unknown{background:#B4B2A9}
 .item{display:flex;align-items:center;gap:9px;padding:7px 8px;border-radius:8px;cursor:pointer;white-space:nowrap;overflow:hidden;color:var(--text)}
 .item:hover{background:var(--hover)}
 .item.sel{background:var(--sel);font-weight:500}
@@ -187,7 +187,7 @@ mark.cur{background:#EF9F27}
 .dempty{color:var(--sub);font-size:13px;text-align:center;padding:30px 0}
 
 /* 팝업 */
-.pop{position:fixed;z-index:50;background:var(--panel);border:1px solid var(--line2);border-radius:12px;padding:14px 16px;box-shadow:0 10px 30px rgba(0,0,0,.18);min-width:260px;max-width:360px}
+.pop{position:fixed;z-index:50;max-height:calc(100vh - 16px);overflow:auto;background:var(--panel);border:1px solid var(--line2);border-radius:12px;padding:14px 16px;box-shadow:0 10px 30px rgba(0,0,0,.18);min-width:260px;max-width:360px}
 .pop h3{margin:0 0 6px;font-size:15px;display:flex;align-items:center;gap:6px;white-space:nowrap}
 .pop p{margin:0 0 8px;color:var(--sub);line-height:1.55;font-size:13px}
 .pop .est{display:flex;justify-content:space-between;gap:12px;background:var(--hover);border-radius:8px;padding:7px 10px;margin:8px 0 12px;font-size:13px;white-space:nowrap}

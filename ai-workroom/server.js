@@ -143,11 +143,16 @@ async function askAI(m, sys, prompt, o = {}) {
     const dirs = o.readDirs || [];
     // 연결 자료가 있으면 읽기 도구(Read·Glob·Grep)만 켜고 그 폴더만 열어준다
     const tools = dirs.length ? 'Read,Glob,Grep' : (imgs.length ? 'Read' : '');
-    const args = ['-p', '--output-format', 'json', '--no-session-persistence', '--strict-mcp-config', '--tools', tools, ...dirs.flatMap(d => ['--add-dir', d]), '--system-prompt-file', sysFile];
+    const args = ['-p', '--output-format', 'stream-json', '--verbose', '--no-session-persistence', '--strict-mcp-config', '--tools', tools, ...dirs.flatMap(d => ['--add-dir', d]), '--system-prompt-file', sysFile];
     const body = prompt + (imgs.length ? '\n\n[첨부 이미지] ' + imgs.map(f => './' + f).join(', ') + ' (Read 도구로 열어서 봐)' : '');
     r = await run(spec.bin, args, { cwd: o.cwd, input: body, onSpawn: o.onSpawn });
     fs.rmSync(sysFile, { force: true });
-    const j = firstJSON(r.out);
+    let j = null;
+    for (const line of r.out.split(/\r?\n/)) {
+      let e; try { e = JSON.parse(line); } catch { continue; }
+      if (e.type === 'rate_limit_event') setLimits(m.id, claudeWindows(e));
+      if (e.type === 'result') j = e;
+    }
     if (j) {
       text = j.result || '';
       const u = j.usage || {};
@@ -155,7 +160,8 @@ async function askAI(m, sys, prompt, o = {}) {
       if (j.is_error) error = text || '오류가 났어요';
     } else error = (r.err || r.out || '응답이 없어요').trim();
   } else if (m.kind === 'codex') {
-    const args = [...spec.pre, 'exec', '--ephemeral', '--skip-git-repo-check', '-s', 'read-only', '-C', o.cwd, '--json', '--color', 'never',
+    const t0 = Date.now() - 2000;
+    const args = [...spec.pre, 'exec', '--skip-git-repo-check', '-s', 'read-only', '-C', o.cwd, '--json', '--color', 'never',
       ...imgs.flatMap(f => ['-i', path.join(o.cwd, f)]), '-'];
     r = await run(spec.bin, args, { cwd: o.cwd, input: sys + '\n\n' + prompt, onSpawn: o.onSpawn });
     for (const line of r.out.split(/\r?\n/)) {
@@ -165,6 +171,7 @@ async function askAI(m, sys, prompt, o = {}) {
       if (e.type === 'error' || e.type === 'turn.failed') error = e.message || (e.error && e.error.message) || JSON.stringify(e);
     }
     if (!text && !error) error = (r.err || '응답이 없어요').trim().slice(-600);
+    setLimits(m.id, codexWindows(t0));
   } else if (m.kind === 'gemini') {
     // 긴 내용은 표준입력(stream-json 한 줄)으로 넘긴다. 도구 승인은 기본값(요청만, 실행은 안 됨)이라 파일을 고치지 못한다.
     const body = sys + '\n\n' + prompt + (imgs.length ? '\n\n[첨부 이미지] ' + imgs.map(f => path.join(o.cwd, f)).join(', ') + ' (파일을 열어서 봐)' : '');
@@ -179,6 +186,7 @@ async function askAI(m, sys, prompt, o = {}) {
       }
     }
     if (!text && !error) error = (r.err || r.out || '응답이 없어요').trim().slice(-600);
+    geminiWindows(spec).then(w => setLimits(m.id, w)).catch(() => {});
   } else {
     // 직접 추가한 AI: 명령어에 표준입력으로 프롬프트를 넣고 표준출력을 답으로 쓴다
     r = await run(m.command || 'echo', [], { cwd: o.cwd, input: sys + '\n\n' + prompt, onSpawn: o.onSpawn, shell: true });
@@ -188,6 +196,57 @@ async function askAI(m, sys, prompt, o = {}) {
   if (!error && !text && !r.killed) error = '빈 응답이 왔어요';
   return { text: text.trim(), tokens, error, stopped: !!r.killed };
 }
+
+// ---------- 실제 사용 한도 (데스크앱 등 다른 곳에서 쓴 양까지 포함) ----------
+// limits[멤버id] = { at: 받은 시각, windows: [{ name: '5시간'|'주간', used: 0~100, resetsAt: ms }] }
+const F_LIM = path.join(DATA, 'limits.json');
+const limits = readJSON(F_LIM, {});
+function setLimits(mid, windows) {
+  if (!windows || !windows.length) return;
+  limits[mid] = { at: Date.now(), windows };
+  writeJSON(F_LIM, limits); broadcast({ type: 'limits', limits });
+}
+const winName = min => min >= 10000 ? '주간' : min >= 1440 ? (Math.round(min / 1440) + '일') : (Math.round(min / 60) + '시간');
+// Claude: 답할 때 같이 오는 rate_limit_event
+function claudeWindows(e) {
+  const u = (e.rate_limit_info || {}).unifiedWindows || {};
+  const out = [];
+  if (u.five_hour) out.push({ name: '5시간', used: Math.round(u.five_hour.utilization * 100), resetsAt: u.five_hour.resetsAt * 1000 });
+  if (u.seven_day) out.push({ name: '주간', used: Math.round(u.seven_day.utilization * 100), resetsAt: u.seven_day.resetsAt * 1000 });
+  return out;
+}
+// Codex: ~/.codex/sessions 기록 파일의 마지막 rate_limits
+function codexWindows(since = 0) {
+  const root = path.join(os.homedir(), '.codex', 'sessions');
+  let best = null;
+  const walk = d => { let es; try { es = fs.readdirSync(d, { withFileTypes: true }); } catch { return; }
+    for (const e of es) { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else if (e.name.endsWith('.jsonl')) { const t = fs.statSync(p).mtimeMs; if (t >= since && (!best || t > best.t)) best = { p, t }; } } };
+  walk(root);
+  if (!best) return null;
+  const lines = fs.readFileSync(best.p, 'utf8').split(/\r?\n/).filter(l => l.includes('"rate_limits"'));
+  for (let i = lines.length - 1; i >= 0; i--) {
+    try {
+      const rl = JSON.parse(lines[i]).payload.rate_limits; if (!rl) continue;
+      return ['primary', 'secondary'].map(k => rl[k]).filter(Boolean).map(w => ({ name: winName(w.window_minutes), used: Math.round(w.used_percent), resetsAt: w.resets_at * 1000 }));
+    } catch {}
+  }
+  return null;
+}
+// Gemini(agy): "agy usage" 는 AI를 부르지 않고 남은 양만 알려준다
+async function geminiWindows(spec) {
+  const r = await run(spec.bin, ['usage'], { timeout: 30000 });
+  const out = [];
+  for (const l of r.out.split(/\r?\n/)) {
+    const parts = l.trim().split(/\t+|\s{2,}/);
+    const pi = parts.findIndex(x => /^\d+%$/.test(x));
+    if (pi < 1) continue;
+    const m = [l, parts.slice(0, pi - 1).join(' '), parts[pi - 1], parseInt(parts[pi]), parts[pi + 1] || ''];
+    const pct = +m[3], remaining = /remain/i.test(m[2]);
+    out.push({ name: /week/i.test(m[2]) ? '주간' : /day|daily/i.test(m[2]) ? '하루' : /hour/i.test(m[2]) ? '5시간' : m[2].trim(), used: remaining ? 100 - pct : pct, resetsAt: Date.parse(m[4]) || 0, group: m[1].trim() });
+  }
+  return out;
+}
+const fullWindow = mid => ((limits[mid] || {}).windows || []).find(w => w.used >= 100 && w.resetsAt > Date.now());
 
 // ---------- 연결 상태 ----------
 const status = {};
@@ -206,9 +265,11 @@ async function checkStatus() {
         const r = await run(spec.bin, [...spec.pre, 'login', 'status'], { timeout: 30000 });
         const s = r.out + r.err;
         status[m.id] = /logged in/i.test(s) && !/not logged/i.test(s) ? { state: 'ok' } : { state: 'auth', note: loginHint(m) };
+        setLimits(m.id, codexWindows());
       } else if (m.kind === 'gemini') {
         const r = await run(spec.bin, ['login', '--status'], { timeout: 30000 });
         status[m.id] = r.code === 0 ? { state: 'ok' } : { state: 'auth', note: loginHint(m) };
+        if (r.code === 0) setLimits(m.id, await geminiWindows(spec).catch(() => []));
       }
     } catch (e) { status[m.id] = { state: 'error', note: String(e) }; }
   }
@@ -372,6 +433,13 @@ async function handleSend(room, body) {
     const readDirs = (room.links || []).filter(x => x.dir && !x.error && exists(x.dir)).map(x => x.dir);
     for (const m of pickResponders(room, um, body.only)) {
       if (st.stop) break;
+      const fw = fullWindow(m.id);
+      if (fw) {
+        const d = new Date(fw.resetsAt);
+        const msg = { id: uid(), ts: Date.now(), role: 'ai', ai: m.id, status: 'error', text: `${fw.name} 사용 한도를 다 써서 지금은 답할 수 없어요. ${d.getMonth() + 1}월 ${d.getDate()}일 ${d.getHours()}시 ${String(d.getMinutes()).padStart(2, '0')}분에 풀려요.` };
+        list.push(msg); saveMsgs(room.id); broadcast({ type: 'message', roomId: room.id, msg });
+        continue;
+      }
       broadcast({ type: 'typing', roomId: room.id, ai: m.id, on: true });
       const { sys, prompt } = buildPrompt(room, m, um);
       const res = await askAI(m, sys, prompt, { cwd: filesDir(room.id), images: imgs, readDirs, onSpawn: p => st.proc = p });
@@ -487,7 +555,7 @@ async function api(req, res, u) {
     return;
   }
   if (seg[0] === 'state' && M === 'GET')
-    return send(res, 200, { config, rooms: rooms.filter(r => !r.deleted), status, usage: usage[day()] || {}, busy: [...busy.keys()], home: os.homedir(), conns: connView() });
+    return send(res, 200, { config, rooms: rooms.filter(r => !r.deleted), status, usage: usage[day()] || {}, busy: [...busy.keys()], home: os.homedir(), conns: connView(), limits });
   if (seg[0] === 'config' && M === 'POST') {
     const b = await readJSONBody(req);
     if (typeof b.workroomName === 'string' && b.workroomName.trim()) config.workroomName = b.workroomName.trim().slice(0, 40);

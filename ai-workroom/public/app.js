@@ -121,7 +121,7 @@ function renderSide() {
   const c = S.config, r = room();
   $('#wrName').textContent = c.workroomName;
   document.title = r ? `${r.name} · ${c.workroomName}` : c.workroomName;
-  $('#members').innerHTML = c.members.map(m => { const st = (S.status[m.id] || { state: 'unknown' }).state; return `<div class="mwrap tip" data-member="${m.id}" data-tip="${esc(m.name)}">${avatar(m, 26)}<span class="dot ${st}"></span></div>`; }).join('')
+  $('#members').innerHTML = c.members.map(m => { const st = (S.status[m.id] || { state: 'unknown' }).state; const full = liveWins(m.id).find(w => w.used >= 100); return `<div class="mwrap tip" data-member="${m.id}" data-tip="${esc(m.name)}${full ? ' · ' + full.name + ' 한도 다 참' : ''}">${avatar(m, 26)}<span class="dot ${full ? 'full' : st}"></span></div>`; }).join('')
     + `<button class="mwrap add tip" data-act="addMember" data-tip="AI 추가">${ic('plus', 13)}</button>`;
   let h = '';
   if (S.view === 'talk') {
@@ -154,22 +154,16 @@ function renderSide() {
   $('#me').innerHTML = `${p.avatar ? `<div class="av" style="width:30px;height:30px"><img class="photo" src="${esc(p.avatar)}" alt=""></div>` : `<div class="av" style="width:30px;height:30px;background:#C4E992;color:#27500A;font-size:13px">${esc(p.name.slice(0, 1))}</div>`}<div class="who"><b>${esc(p.name)}</b><span>${esc(p.role || '')}</span></div><span class="more">${ic('dots', 16)}</span>`;
   renderRail(); renderUsage();
 }
-function usageRows() {
-  const c = S.config;
-  return c.members.map(m => {
-    const g = c.goals[m.id] || { unit: 'tokens', limit: 200000 };
-    const u = S.usage[m.id] || { tokens: 0, calls: 0 };
-    const val = g.unit === 'calls' ? u.calls : u.tokens;
-    return { m, g, u, pct: Math.min(100, Math.round(val / g.limit * 100)) };
-  });
-}
+// 실제 사용 한도 (데스크앱 등에서 쓴 양까지 포함). 리셋 시각이 지난 값은 0으로 본다.
+const liveWins = id => ((S.limits || {})[id] || { windows: [] }).windows.map(w => w.resetsAt && w.resetsAt < Date.now() ? { ...w, used: 0 } : w);
+const limColor = (u, base) => u >= 90 ? '#E24B4A' : u >= 75 ? '#EF9F27' : base;
+const whenReset = ms => { if (!ms) return ''; const d = new Date(ms), now = new Date(); const day = d.toDateString() === now.toDateString() ? '오늘' : ['일', '월', '화', '수', '목', '금', '토'][d.getDay()] + '요일'; return `${day} ${hhmm(ms)} 리셋`; };
 function renderUsage() {
-  const rows = usageRows();
-  const top = rows.reduce((a, b) => b.pct > a.pct ? b : a, { pct: 0, m: { color: '#D85A30' } });
-  const C = 2 * Math.PI * 7, len = C * top.pct / 100;
-  $('#usage').innerHTML = `<svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="7" fill="none" stroke="var(--line)" stroke-width="2.5"/><circle cx="9" cy="9" r="7" fill="none" stroke="${esc(top.m.color)}" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="${len.toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 9 9)" ${top.pct ? '' : 'opacity="0"'}/></svg><b>오늘 사용량</b><span class="pct">${top.pct}%</span>`;
+  let top = { used: 0, color: '#D85A30', who: '' };
+  for (const m of S.config.members) for (const w of liveWins(m.id)) if (w.used >= top.used) top = { used: w.used, color: m.color, who: `${m.name} ${w.name}` };
+  const C = 2 * Math.PI * 7, len = C * top.used / 100, col = limColor(top.used, top.color);
+  $('#usage').innerHTML = `<svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="7" fill="none" stroke="var(--line)" stroke-width="2.5"/><circle cx="9" cy="9" r="7" fill="none" stroke="${esc(col)}" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="${len.toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 9 9)" ${top.used ? '' : 'opacity="0"'}/></svg><b>사용 한도</b><span class="pct" title="${esc(top.who)}" style="${top.used >= 90 ? 'color:#E24B4A' : ''}">${top.used}%</span>`;
 }
-
 // ---------- 채팅 ----------
 function renderHeader() {
   const r = room();
@@ -467,18 +461,21 @@ const actions = {
   },
   openDrawer(el) { S.drawerTab = el.dataset.tab; $('#drawer').classList.add('show'); renderDrawer(); },
   settings(el) {
-    const p = pop(`<button data-a="rn">${ic('pencil', 16)}작업실 이름 바꾸기</button><button data-a="goal">${ic('chart', 16)}하루 사용량 목표</button><button data-a="noti">${ic('refresh', 16)}AI 연결 다시 확인</button>`, el, { menu: true });
+    const p = pop(`<button data-a="rn">${ic('pencil', 16)}작업실 이름 바꾸기</button><button data-a="noti">${ic('refresh', 16)}AI 연결 다시 확인</button>`, el, { menu: true });
     p.querySelector('[data-a=rn]').onclick = () => actions.renameWr(el);
-    p.querySelector('[data-a=goal]').onclick = () => actions.goals(el);
     p.querySelector('[data-a=noti]').onclick = async () => { closePop(); toast('연결 확인 중…'); S.status = await api('/api/status', { body: {} }); renderSide(); };
   },
   usagePop(el) {
-    const bars = usageRows().map(({ m, g, u, pct }) => {
-      const label = g.unit === 'calls' ? `${u.calls}/${g.limit}회` : `${pct}%`;
-      return `<div class="ubar" title="오늘 ${u.tokens.toLocaleString()} / 목표 ${g.limit.toLocaleString()} 토큰 (${u.calls}회)"><div class="t"><span>${esc(m.name)}</span><span>${label}</span></div><div class="track"><div class="fill" style="width:${pct}%;background:${esc(m.color)}"></div></div></div>`;
+    const rows = S.config.members.map(m => {
+      const ws = liveWins(m.id), lim = (S.limits || {})[m.id];
+      const u = S.usage[m.id] || { tokens: 0, calls: 0 };
+      const bars = ws.length ? ws.map(w => `<div class="ubar"><div class="t"><span>${esc(w.name)} <span style="color:var(--muted)">· ${whenReset(w.resetsAt)}</span></span><span style="${w.used >= 90 ? 'color:#E24B4A' : ''}">${w.used}% 사용</span></div><div class="track"><div class="fill" style="width:${w.used}%;background:${esc(limColor(w.used, m.color))}"></div></div></div>`).join('')
+        : '<div class="ubar" style="font-size:12px;color:var(--muted)">아직 정보 없음 (한 번 부르면 나와요)</div>';
+      return `<div style="margin:10px 0 2px;display:flex;align-items:center;gap:8px">${avatar(m, 20)}<b style="font-size:13px">${esc(m.name)}</b><span style="margin-left:auto;font-size:11px;color:var(--muted)">${lim ? hhmm(lim.at) + ' 기준' : ''}</span></div>${bars}<div style="font-size:11px;color:var(--muted);margin:-3px 0 4px">작업실에서 오늘 ${u.tokens.toLocaleString()} 토큰 · ${u.calls}회</div>`;
     }).join('');
-    const p = pop(`<h3>${ic('chart', 17)}오늘 사용량</h3><p>작업실에서 쓴 양만 세요. 데스크앱 등에서 쓴 양은 안 들어가요.</p>${bars}<div class="btns"><button class="btn" data-g>목표 바꾸기</button><button class="btn pri" data-x>닫기</button></div>`, el);
-    p.querySelector('[data-x]').onclick = closePop; p.querySelector('[data-g]').onclick = () => actions.goals(el);
+    const p = pop(`<h3>${ic('chart', 17)}사용 한도</h3><p>데스크앱 등 다른 곳에서 쓴 양까지 합친 실제 한도예요. AI를 부를 때마다 새로 받아와요.</p>${rows}<div class="btns"><button class="btn pri" data-x>닫기</button></div>`, el);
+    p.style.maxWidth = '380px'; p.style.width = '340px';
+    p.querySelector('[data-x]').onclick = closePop;
   },
   meMenu(el) {
     const pr = S.config.profile || {};
@@ -641,7 +638,7 @@ document.addEventListener('keydown', e => {
 // ---------- 실시간 ----------
 async function refreshState() {
   const s = await api('/api/state');
-  S.config = s.config; S.rooms = s.rooms; S.status = s.status; S.usage = s.usage; S.busy = new Set(s.busy); S.home = s.home || ''; S.conns = s.conns || {};
+  S.config = s.config; S.rooms = s.rooms; S.status = s.status; S.usage = s.usage; S.busy = new Set(s.busy); S.home = s.home || ''; S.conns = s.conns || {}; S.limits = s.limits || {};
   renderSide(); renderHeader();
 }
 function notify(roomId, m) {
@@ -664,6 +661,7 @@ function connect() {
     } else if (d.type === 'busy') { d.on ? S.busy.add(d.roomId) : S.busy.delete(d.roomId); if (!d.on) { delete S.typing[d.roomId]; if (d.roomId === S.cur) renderMsgs(true); } }
     else if (d.type === 'status') { S.status = d.status; renderSide(); }
     else if (d.type === 'usage') { S.usage = d.usage; renderUsage(); }
+    else if (d.type === 'limits') { S.limits = d.limits; renderSide(); }
     else if (d.type === 'board') { if (d.from !== 'memo') refreshBoardMemo(d.roomId); }
     else if (d.type === 'config' || d.type === 'rooms') { await refreshState(); renderMsgs(true); }
   };
