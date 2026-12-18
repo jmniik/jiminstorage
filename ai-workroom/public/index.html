@@ -15,6 +15,7 @@
   <nav class="rail" id="rail">
     <div class="rail-top drag"><div class="applogo"><svg class="ico" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20l1.3-3.9A9 8 0 1 1 7.7 19L3 20"/></svg></div></div>
     <button class="ri tip" data-pane="talk" data-tip="톡방"></button>
+    <button class="ri tip" data-pane="cal" data-tip="게시물 캘린더"></button>
     <button class="ri tip" data-pane="board" data-tip="프로젝트 보드"></button>
     <button class="ri tip" data-pane="drawer" data-tip="서랍"></button>
     <button class="ri tip" data-pane="link" data-tip="연결"></button>
@@ -69,6 +70,18 @@
     </div>
   </main>
 
+  <section id="cal" aria-label="게시물 캘린더">
+    <div class="chat-h drag">
+      <div class="calnav"><button class="btn" data-act="calMove" data-n="-1" aria-label="지난달">‹</button><b id="calTitle"></b><button class="btn" data-act="calMove" data-n="1" aria-label="다음 달">›</button><button class="btn" data-act="calMove" data-n="0">오늘</button></div>
+      <button class="btn pri" data-act="calNew">게시물 추가</button>
+    </div>
+    <div class="calbody">
+      <div class="calmain"><div class="cweek"><span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span></div><div id="calGrid"></div>
+      <div class="cleg"><span class="pst s0">기획</span><span class="pst s1">만드는 중</span><span class="pst s2">최종본</span><span class="pst s3">올림</span></div></div>
+      <aside id="calSide"></aside>
+    </div>
+  </section>
+
   <section id="preview" aria-label="HTML 미리보기">
     <div class="pv-h drag">
       <span class="pv-t" id="pvTitle">미리보기</span>
@@ -80,5 +93,6 @@
   </section>
 </div>
 <script src="/app.js"></script>
+<script src="/calendar.js"></script>
 </body>
 </html>

@@ -8,19 +8,35 @@ const zlib = require('zlib');
 const crypto = require('crypto');
 const { spawn } = require('child_process');
 const L = require('./links');
+const { pipeline } = require('stream/promises');
 
 const PORT = +process.env.WORKROOM_PORT || 4517;
 const HOST = '127.0.0.1';
 const PUB = path.join(__dirname, 'public');
-const DATA = process.env.WORKROOM_DATA || path.join(os.homedir(), 'ai-workroom-data');
+// 대화·보드·캘린더는 바탕화면의 ai-workroom-data (이 저장소 폴더 바로 옆)
+const DATA = process.env.WORKROOM_DATA || path.resolve(__dirname, '..', '..', 'ai-workroom-data');
+// 접속 키, 받아온 자료 사본, 임시 파일은 클라우드(OneDrive)에 올라가지 않게 PC 안에만 둔다
+const LOCAL = process.env.WORKROOM_DATA ? DATA : path.join(os.homedir(), '.ai-workroom');
+const linkedDir = (...a) => path.join(LOCAL, 'linked', ...a);
 const NPM = path.join(process.env.APPDATA || '', 'npm', 'node_modules');
 const NODE = process.execPath;
 
 // ---------- 저장소 ----------
 const mk = d => fs.mkdirSync(d, { recursive: true });
 ['rooms', 'avatars', 'archive'].forEach(d => mk(path.join(DATA, d)));
-const readJSON = (f, def) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return def; } };
-const writeJSON = (f, v) => { fs.writeFileSync(f + '.tmp', JSON.stringify(v, null, 2)); fs.renameSync(f + '.tmp', f); };
+// OneDrive가 파일을 잠깐 잡고 있을 수 있어서 조금 기다렸다 다시 한다
+function retry(fn, times = 40) {
+  for (let i = 0; ; i++) {
+    try { return fn(); } catch (e) { if (e.code === 'ENOENT' || i >= times) throw e; Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50); }
+  }
+}
+// 파일이 없을 때만 빈 값으로 시작한다. 못 읽은 걸 빈 값으로 보면 대화를 덮어써 버린다.
+function readJSON(f, def) {
+  let s;
+  try { s = retry(() => fs.readFileSync(f, 'utf8')); } catch (e) { if (e.code === 'ENOENT') return def; throw e; }
+  try { return JSON.parse(s); } catch { fs.copyFileSync(f, f + '.broken-' + Date.now()); return def; }
+}
+const writeJSON = (f, v) => { retry(() => fs.writeFileSync(f + '.tmp', JSON.stringify(v, null, 2))); retry(() => fs.renameSync(f + '.tmp', f)); };
 const exists = p => { try { fs.accessSync(p); return true; } catch { return false; } };
 const F = { config: path.join(DATA, 'config.json'), rooms: path.join(DATA, 'rooms.json'), usage: path.join(DATA, 'usage.json') };
 
@@ -42,8 +58,15 @@ const saveRooms = () => writeJSON(F.rooms, rooms);
 const saveUsage = () => writeJSON(F.usage, usage);
 if (!config.profile) config.profile = { name: '나', role: '작업실 주인' };
 saveConfig();
+// 게시물 캘린더: 글은 posts.json, 사진·영상은 posts/ 폴더
+const F_POSTS = path.join(DATA, 'posts.json'), POST_DIR = path.join(DATA, 'posts');
+fs.mkdirSync(POST_DIR, { recursive: true });
+let posts = readJSON(F_POSTS, []);
+const savePosts = () => { writeJSON(F_POSTS, posts); broadcast({ type: 'posts', posts }); };
+const MEDIA_RE = /\.(png|jpe?g|gif|webp|mp4|mov|webm)$/i;
 // GitHub·Notion 접속 키. 화면에는 키 자체를 절대 보내지 않는다.
-const F_CONN = path.join(DATA, 'connections.json');
+fs.mkdirSync(LOCAL, { recursive: true });
+const F_CONN = path.join(LOCAL, 'connections.json');
 let conns = readJSON(F_CONN, {});
 const saveConns = () => writeJSON(F_CONN, conns);
 const connView = () => ({ github: { on: !!(conns.github && conns.github.token), who: conns.github && conns.github.who }, notion: { on: !!(conns.notion && conns.notion.token), who: conns.notion && conns.notion.who } });
@@ -138,7 +161,7 @@ async function askAI(m, sys, prompt, o = {}) {
   let r, text = '', tokens = 0, error = '';
   if (m.kind === 'claude') {
     // 지시문에 따옴표·줄바꿈이 있으면 윈도우 인자 전달이 깨져서 --tools가 무시된다(도구 전부 로드 → 토큰 폭증). 그래서 파일로 넘긴다.
-    const sysFile = path.join(DATA, '_work', 'sys-' + uid() + '.txt');
+    const sysFile = path.join(LOCAL, '_work', 'sys-' + uid() + '.txt');
     mk(path.dirname(sysFile)); fs.writeFileSync(sysFile, sys, 'utf8');
     const dirs = o.readDirs || [];
     // 연결 자료가 있으면 읽기 도구(Read·Glob·Grep)만 켜고 그 폴더만 열어준다
@@ -411,7 +434,7 @@ async function syncLink(room, x) {
       if (!exists(x.value) || !fs.statSync(x.value).isDirectory()) throw new Error('폴더가 없어요');
       x.dir = x.value; x.label = x.label || path.basename(x.value);
     } else {
-      const dest = path.join(roomDir(room.id), 'linked', x.id);
+      const dest = linkedDir(room.id, x.id);
       const r = x.type === 'github' ? await L.syncGithub(x.value, dest, conns.github && conns.github.token) : await L.syncNotion(x.value, dest, conns.notion && conns.notion.token);
       x.dir = r.dir; x.label = r.label; x.count = r.count;
     }
@@ -517,7 +540,7 @@ function cleanupApply() {
   const items = cleanupScan();
   for (const it of items) {
     const r = rooms.find(x => x.id === it.room);
-    if (it.kind === 'deletedRoom') fs.rmSync(roomDir(it.room), { recursive: true, force: true });
+    if (it.kind === 'deletedRoom') { fs.rmSync(roomDir(it.room), { recursive: true, force: true }); fs.rmSync(linkedDir(it.room), { recursive: true, force: true }); }
     else if (it.kind === 'badMsgs') { msgCache.set(it.room, msgs(it.room).filter(x => !(x.status === 'error' || x.status === 'stopped'))); saveMsgs(it.room); }
     else if (it.kind === 'orphan') fs.rmSync(path.join(filesDir(it.room), it.file), { force: true });
     else if (it.kind === 'archive') {
@@ -542,7 +565,7 @@ function cleanupApply() {
 }
 
 // ---------- HTTP ----------
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.txt': 'text/plain; charset=utf-8', '.md': 'text/plain; charset=utf-8', '.pdf': 'application/pdf' };
+const MIME = { '.mp4': 'video/mp4', '.mov': 'video/quicktime', '.webm': 'video/webm', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.txt': 'text/plain; charset=utf-8', '.md': 'text/plain; charset=utf-8', '.pdf': 'application/pdf' };
 const send = (res, code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(obj)); };
 function readBody(req, limit = 40 * 1024 * 1024) {
   return new Promise((ok, no) => {
@@ -584,13 +607,43 @@ async function api(req, res, u) {
     return;
   }
   if (seg[0] === 'state' && M === 'GET')
-    return send(res, 200, { config, rooms: rooms.filter(r => !r.deleted), status, usage: usage[day()] || {}, busy: [...busy.keys()], home: os.homedir(), conns: connView(), limits });
+    return send(res, 200, { config, rooms: rooms.filter(r => !r.deleted), status, usage: usage[day()] || {}, busy: [...busy.keys()], home: os.homedir(), conns: connView(), limits, posts });
   if (seg[0] === 'config' && M === 'POST') {
     const b = await readJSONBody(req);
     if (typeof b.workroomName === 'string' && b.workroomName.trim()) config.workroomName = b.workroomName.trim().slice(0, 40);
     if (b.profile) { if (typeof b.profile.name === 'string' && b.profile.name.trim()) config.profile.name = b.profile.name.trim().slice(0, 20); if (typeof b.profile.role === 'string') config.profile.role = b.profile.role.trim().slice(0, 30); if (b.profile.resetAvatar) delete config.profile.avatar; }
     if (b.goals) for (const k in b.goals) { const g = b.goals[k]; if (g && +g.limit > 0) config.goals[k] = { unit: g.unit === 'calls' ? 'calls' : 'tokens', limit: +g.limit }; }
     saveConfig(); broadcast({ type: 'config' }); return send(res, 200, config);
+  }
+  if (seg[0] === 'posts') {
+    if (seg[1] === 'media' && M === 'POST') {
+      const name = safeName(u.searchParams.get('name') || '');
+      if (!MEDIA_RE.test(name)) return send(res, 400, { error: '사진(png·jpg·gif·webp)이나 영상(mp4·mov·webm)만 넣을 수 있어요' });
+      const out = uid() + '-' + name.slice(-50), fp = path.join(POST_DIR, out); let n = 0;
+      try {
+        await pipeline(req, async function* (src) { for await (const c of src) { n += c.length; if (n > 500 * 1024 * 1024) throw new Error('500MB보다 큰 파일은 넣을 수 없어요'); yield c; } }, fs.createWriteStream(fp));
+      } catch (e) { fs.rmSync(fp, { force: true }); if (res.destroyed) return; return send(res, 400, { error: String(e.message) }); }
+      return send(res, 200, { name: out });
+    }
+    const drop = fl => { for (const f of fl) if (!posts.some(p => p.files.includes(f))) fs.rmSync(path.join(POST_DIR, f), { force: true }); };
+    if (!seg[1] && M === 'POST') {
+      const b = await readJSONBody(req), old = posts.find(p => p.id === b.id);
+      if (b.id && !old) return send(res, 404, { error: '지워진 게시물이에요' });
+      const p = { title: '', date: '', type: 'reels', status: 0, text: '', files: [], roomId: null, msgId: null, ...old };
+      if (b.title !== undefined) p.title = String(b.title).trim().slice(0, 60);
+      if (b.date !== undefined) p.date = String(b.date);
+      if (b.type !== undefined) p.type = b.type === 'feed' ? 'feed' : 'reels';
+      if (b.status !== undefined) p.status = [0, 1, 2, 3].includes(+b.status) ? +b.status : 0;
+      if (b.text !== undefined) p.text = String(b.text).slice(0, 20000);
+      if (Array.isArray(b.files)) p.files = b.files.map(String).filter(f => f === path.basename(f) && MEDIA_RE.test(f) && exists(path.join(POST_DIR, f)));
+      if (!old) { p.roomId = b.roomId ? String(b.roomId) : null; p.msgId = b.msgId ? String(b.msgId) : null; }
+      if (!p.title) return send(res, 400, { error: '제목을 적어 주세요' });
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(p.date) || isNaN(Date.parse(p.date))) return send(res, 400, { error: '날짜를 골라 주세요' });
+      if (old) { const gone = old.files.filter(f => !p.files.includes(f)); Object.assign(old, p); drop(gone); savePosts(); return send(res, 200, old); }
+      p.id = uid(); p.createdAt = Date.now(); posts.push(p); savePosts(); return send(res, 200, p);
+    }
+    if (seg[1] && M === 'DELETE') { const p = posts.find(x => x.id === seg[1]); if (p) { posts = posts.filter(x => x !== p); drop(p.files); savePosts(); } return send(res, 200, { ok: true }); }
+    return send(res, 404, { error: 'not found' });
   }
   // 노션 바로가기: 내가 눌러서 여는 주소 목록. AI에게는 전달하지 않는다.
   if (seg[0] === 'shortcuts') {
@@ -721,7 +774,7 @@ async function api(req, res, u) {
       if (seg[4] === 'sync' && M === 'POST') { await syncLink(room, x); return x.error ? send(res, 400, { error: x.error }) : send(res, 200, x); }
       if (!seg[4] && M === 'DELETE') {
         room.links = room.links.filter(y => y !== x);
-        if (x.type !== 'folder') fs.rmSync(path.join(roomDir(room.id), 'linked', x.id), { recursive: true, force: true });
+        if (x.type !== 'folder') fs.rmSync(linkedDir(room.id, x.id), { recursive: true, force: true });
         saveRooms(); broadcast({ type: 'rooms' }); return send(res, 200, { ok: true });
       }
     }
@@ -794,6 +847,18 @@ const server = http.createServer(async (req, res) => {
       if (!inside(x.dir, fp)) { res.writeHead(403); return res.end(); }
       return serveFile(res, fp, false, true);
     }
+    if (p.startsWith('/posts/')) {
+      // 영상은 앞뒤로 넘길 수 있게 일부 구간만 보내는 요청(Range)을 지원한다
+      const fp = path.join(POST_DIR, path.basename(p.slice(7)));
+      if (!MEDIA_RE.test(fp) || !exists(fp)) { res.writeHead(404); return res.end('not found'); }
+      const size = fs.statSync(fp).size, rg = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
+      const h = { 'Content-Type': MIME[path.extname(fp).toLowerCase()] || 'application/octet-stream', 'Accept-Ranges': 'bytes', 'Cache-Control': 'max-age=86400' };
+      if (!rg || (!rg[1] && !rg[2])) { res.writeHead(200, { ...h, 'Content-Length': size }); return fs.createReadStream(fp).on('error', () => res.destroy()).pipe(res); }
+      const start = rg[1] ? +rg[1] : Math.max(0, size - +rg[2]), end = rg[1] && rg[2] ? Math.min(+rg[2], size - 1) : size - 1;
+      if (start > end) { res.writeHead(416, { 'Content-Range': 'bytes */' + size }); return res.end(); }
+      res.writeHead(206, { ...h, 'Content-Range': `bytes ${start}-${end}/${size}`, 'Content-Length': end - start + 1 });
+      return fs.createReadStream(fp, { start, end }).on('error', () => res.destroy()).pipe(res);
+    }
     if (p.startsWith('/avatars/')) {
       const fp = path.join(DATA, 'avatars', safeName(p.slice(9)));
       return serveFile(res, fp, true);
@@ -809,6 +874,8 @@ server.on('error', e => {
   if (e.code === 'EADDRINUSE') { console.log(`이미 http://localhost:${PORT} 에서 작업실이 켜져 있어요.`); process.exit(0); }
   throw e;
 });
+// 저장하지 않고 닫은 게시물의 남은 사진·영상 정리 (posts.json을 못 읽었으면 건드리지 않는다)
+if (!exists(F_POSTS) || posts.length) { const used = new Set(posts.flatMap(p => p.files)); for (const f of fs.readdirSync(POST_DIR)) if (!used.has(f) && Date.now() - fs.statSync(path.join(POST_DIR, f)).mtimeMs > 864e5) fs.rmSync(path.join(POST_DIR, f), { force: true }); }
 server.listen(PORT, HOST, () => {
   console.log(`AI 작업실: http://localhost:${PORT}  (데이터: ${DATA})`);
   checkStatus();

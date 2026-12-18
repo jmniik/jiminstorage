@@ -5,6 +5,7 @@ const P = {
   pencil: 'M4 20h4L18.5 9.5a2.8 2.8 0 0 0-4-4L4 16v4zM13.5 6.5l4 4',
   search: 'M10 17a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM21 21l-6-6',
   drawer: 'M3 4h18v4H3zM5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8M10 12h4',
+  film: 'M4 4h16v16H4zM8 4v16M16 4v16M4 9h4M4 15h4M16 9h4M16 15h4',
   eye: 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
   code: 'M8 7l-5 5 5 5M16 7l5 5-5 5',
   users: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM3 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2M16 3.13a4 4 0 0 1 0 7.75M21 21v-2a4 4 0 0 0-3-3.85',
@@ -176,7 +177,7 @@ const hhmm = ts => { const d = new Date(ts); const h = d.getHours(); return `${h
 const fmtNum = n => n >= 1000 ? (n / 1000).toFixed(n >= 10000 ? 0 : 1) + 'k' : String(n);
 
 // ---------- 사이드바 (아이콘 줄에서 고른 메뉴만 보여줌) ----------
-const VIEWS = { talk: ['chat', '톡방'], board: ['notes', '프로젝트 보드'], drawer: ['drawer', '서랍'], link: ['plug', '연결'] };
+const VIEWS = { talk: ['chat', '톡방'], board: ['notes', '프로젝트 보드'], drawer: ['drawer', '서랍'], link: ['plug', '연결'], cal: ['calendar', '게시물 캘린더'] };
 const SLOGO = n => `<img class="slogo" src="https://cdn.jsdelivr.net/npm/simple-icons@latest/icons/${n}.svg" alt="">`;
 const LINK_IC = { folder: ic('folder', 16), github: SLOGO('github'), notion: SLOGO('notion') };
 function renderRail() {
@@ -192,8 +193,10 @@ function renderSide() {
   document.title = r ? `${r.name} · ${c.workroomName}` : c.workroomName;
   $('#members').innerHTML = c.members.map(m => { const st = (S.status[m.id] || { state: 'unknown' }).state; const full = liveWins(m.id).find(w => w.used >= 100); return `<div class="mwrap tip" data-member="${m.id}" data-tip="${esc(m.name)}${full ? ' · ' + full.name + ' 한도 다 참' : ''}">${avatar(m, 26)}<span class="dot ${full ? 'full' : st}"></span></div>`; }).join('')
     + `<button class="mwrap add tip" data-act="addMember" data-tip="AI 추가">${ic('plus', 13)}</button>`;
+  $('#app').classList.toggle('cal', S.view === 'cal');
   let h = '';
-  if (S.view === 'talk') {
+  if (S.view === 'cal') h = calSideHTML();
+  else if (S.view === 'talk') {
     h = `<div class="lab">톡방</div>` + S.rooms.map(x => `<div class="item${x.id === S.cur ? ' sel' : ''}" data-room="${x.id}"><span class="nm">${esc(x.name)}</span><span class="r">${S.unread[x.id] ? `<b class="badge">${S.unread[x.id]}</b>` : stack(x)}</span></div>`).join('')
       + `<div class="item dim" data-act="newRoom">${ic('plus', 16)}새 톡방</div>`;
   } else if (S.view === 'board') {
@@ -288,7 +291,7 @@ function renderMsgs(keepScroll) {
     let col = me ? '' : `<span class="who"><b>${esc(mm ? mm.name : m.ai)}</b>${roleName}</span>`;
     g.forEach((x, j) => {
       const last = j === g.length - 1;
-      const acts = `<span class="acts"><button data-act="reply" data-id="${x.id}" title="답장">${ic('reply', 15)}</button><button data-act="save" data-id="${x.id}" title="파일로 저장">${ic('download', 15)}</button><button data-act="copy" data-id="${x.id}" title="복사">${ic('copy', 15)}</button></span>`;
+      const acts = `<span class="acts"><button data-act="reply" data-id="${x.id}" title="답장">${ic('reply', 15)}</button><button data-act="save" data-id="${x.id}" title="파일로 저장">${ic('download', 15)}</button><button data-act="copy" data-id="${x.id}" title="복사">${ic('copy', 15)}</button>${x.role === 'ai' && !x.status ? `<button data-act="toCal" data-id="${x.id}" title="캘린더에 넣기">${ic('calendar', 15)}</button>` : ''}</span>`;
       col += `<div class="line" data-mid="${x.id}">${bubbleHTML(x, me ? 'm' : 'o', j === 0)}${last ? `<span class="tm">${hhmm(x.ts)}</span>` : ''}${acts}</div>`;
       const meta = [];
       if (x.board) meta.push('보드에 추가됨');
@@ -531,7 +534,11 @@ const actions = {
     const app = $('#app');
     if (app.classList.contains('collapsed')) { app.classList.remove('collapsed'); localStorage.setItem('collapsed', ''); setTimeout(() => shapeAll(document), 50); }
     else if (S.view === v) return actions.toggleSide();
-    S.view = v; localStorage.setItem('view', v); renderSide();
+    if (S.view === 'cal' && v !== 'cal' && !leaveEdit()) return;
+    const was = S.view; S.view = v; localStorage.setItem('view', v);
+    if (v === 'cal' && PV) closePreview();
+    renderSide();
+    if (v === 'cal') renderCal(); else if (was === 'cal') renderMsgs(true);
   },
   openDrawer(el) { S.drawerTab = el.dataset.tab; $('#drawer').classList.add('show'); renderDrawer(); },
   settings(el) {
@@ -732,14 +739,14 @@ document.addEventListener('click', e => {
 document.addEventListener('contextmenu', e => { const it = e.target.closest('[data-room]'); if (it) { e.preventDefault(); actions.roomMenu(it, it.dataset.room); } });
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') { closePop(); document.querySelector('.viewer')?.remove(); }
-  if ((e.ctrlKey || e.metaKey) && e.key === 'f' && room()) { e.preventDefault(); if (!S.search.on) actions.search(); else $('#searchInput').focus(); }
+  if ((e.ctrlKey || e.metaKey) && e.key === 'f' && room() && S.view !== 'cal') { e.preventDefault(); if (!S.search.on) actions.search(); else $('#searchInput').focus(); }
 });
 
 // ---------- 실시간 ----------
 async function refreshState() {
   const s = await api('/api/state');
-  S.config = s.config; S.rooms = s.rooms; S.status = s.status; S.usage = s.usage; S.busy = new Set(s.busy); S.home = s.home || ''; S.conns = s.conns || {}; S.limits = s.limits || {};
-  renderSide(); renderHeader();
+  S.config = s.config; S.rooms = s.rooms; S.status = s.status; S.usage = s.usage; S.busy = new Set(s.busy); S.home = s.home || ''; S.conns = s.conns || {}; S.limits = s.limits || {}; S.posts = s.posts || [];
+  renderSide(); renderHeader(); renderCal();
 }
 function notify(roomId, m) {
   if (!('Notification' in window) || Notification.permission !== 'granted') return;
@@ -761,6 +768,7 @@ function connect() {
     } else if (d.type === 'busy') { d.on ? S.busy.add(d.roomId) : S.busy.delete(d.roomId); if (!d.on) { delete S.typing[d.roomId]; if (d.roomId === S.cur) renderMsgs(true); } }
     else if (d.type === 'status') { S.status = d.status; renderSide(); }
     else if (d.type === 'usage') { S.usage = d.usage; renderUsage(); }
+    else if (d.type === 'posts') { S.posts = d.posts; renderCal(); if (S.view === 'cal') renderSide(); }
     else if (d.type === 'limits') { S.limits = d.limits; renderSide(); }
     else if (d.type === 'board') { if (d.from !== 'memo') refreshBoardMemo(d.roomId); }
     else if (d.type === 'config' || d.type === 'rooms') { await refreshState(); renderMsgs(true); }
@@ -770,6 +778,7 @@ function connect() {
 
 // ---------- 시작 ----------
 (async function init() {
+  if (document.readyState === 'loading') await new Promise(r => document.addEventListener('DOMContentLoaded', r, { once: true })); // calendar.js까지 불러온 뒤 시작
   if (localStorage.getItem('collapsed')) $('#app').classList.add('collapsed');
   $('#input').addEventListener('input', () => { autosize(); mentionCheck(); updateTo(); });
   $('#input').addEventListener('click', mentionCheck);

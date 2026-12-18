@@ -1,6 +1,6 @@
 'use strict';
 // 톡방에 연결한 자료(폴더 · GitHub · Notion)를 AI가 읽을 수 있게 이 PC로 받아두는 모듈.
-// 받아온 내용과 접속 키는 모두 ai-workroom-data 안에만 저장된다(깃에 올라가지 않음).
+// 받아온 내용과 접속 키는 모두 내 PC의 사용자 폴더\.ai-workroom 안에만 저장된다(깃·OneDrive에 올라가지 않음).
 const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
