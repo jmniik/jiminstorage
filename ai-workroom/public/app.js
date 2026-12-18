@@ -175,7 +175,7 @@ function renderHeader() {
   $('#chatTitle').innerHTML = r ? `<span>${esc(r.name)}</span><button class="ibtn" data-act="renameRoom" title="이름 바꾸기" style="width:26px;height:26px">${ic('pencil', 15)}</button>` : '<span>톡방을 골라 주세요</span>';
   const cb = $('#collabBtn');
   cb.classList.toggle('on', !!(r && r.collab));
-  cb.dataset.tip = r && r.collab ? '협업 모드 켜짐' : '협업 모드 꺼짐';
+  cb.dataset.tip = r && r.collab ? '협업 모드 켜짐' : '협업 모드 꺼짐 (AI마다 1:1 대화)';
   $('#tools').style.visibility = r ? 'visible' : 'hidden';
 }
 function bubbleHTML(m, k, tail) {
@@ -577,7 +577,7 @@ const actions = {
   },
   async collab(el) {
     const r = room(); if (!r) return;
-    if (r.collab) { await api(`/api/rooms/${r.id}`, { method: 'PATCH', body: { collab: false } }); return toast('협업 모드를 껐어요'); }
+    if (r.collab) { await api(`/api/rooms/${r.id}`, { method: 'PATCH', body: { collab: false } }); return toast('협업 모드를 껐어요. 이제 AI마다 내 메시지와 자기 답만 봐요'); }
     const est = await api(`/api/rooms/${r.id}/estimate`).catch(() => ({ perMessage: 0 }));
     const p = pop(`<h3>${ic('users', 17)}협업 모드 켤까요?</h3><p>AI가 이 방에서 다른 AI가 한 말까지 읽고 이어서 작업해요. 분담 작업할 때 좋아요. 대신 오늘 대화가 길수록 사용량이 늘어요.</p><div class="est"><span>예상 추가 사용량</span><b>메시지당 약 +${est.perMessage.toLocaleString()} 토큰</b></div><div class="btns"><button class="btn" data-x>취소</button><button class="btn pri" data-ok>실행</button></div>`, el, { alignRight: true });
     p.querySelector('[data-x]').onclick = closePop;

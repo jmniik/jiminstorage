@@ -321,11 +321,12 @@ function buildPrompt(room, m, um) {
   ].join('\n');
   let p = '[프로젝트 보드]\n' + boardForPrompt(room.id) + '\n';
   const list = msgs(room.id).filter(x => x.role !== 'system' && !x.status);
-  if (room.collab) {
-    const t = day();
-    let tx = list.filter(x => day(new Date(x.ts)) === t && x.id !== um.id).map(x => `${hhmm(x.ts)} ${nameOf(x)}: ${x.text}`).join('\n');
-    if (tx.length > 12000) tx = '(앞부분 생략)\n' + tx.slice(-12000);
-    if (tx) p += '\n[오늘 대화]\n' + tx + '\n';
+  {
+    // 협업 모드: 오늘 대화 전부(최대 12,000자). 끄면: 나와 이 AI 둘만의 대화(최대 6,000자), 다른 AI 답은 뺀다.
+    const t = day(), cap = room.collab ? 12000 : 6000;
+    let tx = list.filter(x => day(new Date(x.ts)) === t && x.id !== um.id && (room.collab || x.role === 'user' || x.ai === m.id)).map(x => `${hhmm(x.ts)} ${nameOf(x)}: ${x.text}`).join('\n');
+    if (tx.length > cap) tx = '(앞부분 생략)\n' + tx.slice(-cap);
+    if (tx) p += (room.collab ? '\n[오늘 대화]\n' : '\n[오늘 나와 너의 대화] (다른 멤버의 답은 보이지 않아)\n') + tx + '\n';
   }
   if (um.replyTo) { const r = msgs(room.id).find(x => x.id === um.replyTo); if (r) p += `\n[답장 대상]\n${nameOf(r)}: ${r.text}\n`; }
   const lk = (room.links || []).filter(x => x.dir && !x.error && exists(x.dir));

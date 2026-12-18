@@ -102,6 +102,20 @@
         "relight-simple"
       ],
       "port": 8778
+    },
+    {
+      "name": "jungmin-1217",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8779",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "C:/Users/LGPC/AppData/Local/AXC_team5/조정민/26.12.17/mobile_merged"
+      ],
+      "port": 8779
     }
   ]
 }
