@@ -124,6 +124,14 @@
         "relight-merged/serve.py"
       ],
       "port": 8780
+    },
+    {
+      "name": "relight-pc",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "relight-pc/serve.py"
+      ],
+      "port": 8781
     }
   ]
 }

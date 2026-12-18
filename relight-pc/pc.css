@@ -1,0 +1,54 @@
+
+/* ===== PC 버전 (창 너비 900px 이상) — 패널 · 시트가 오른쪽에서 나옴 ===== */
+.desk{--pw:clamp(400px,31vw,480px)}
+.desk #app{left:0;width:100%;transform:none}
+.desk #panel,.desk #panel.tall{left:auto;right:20px;top:20px;bottom:20px;width:var(--pw);height:auto;max-height:none;border-radius:32px}
+.desk #panel.in{transform:translateX(calc(100% + 70px))}
+.desk #pv{padding:26px 22px 22px 30px}
+.desk #pv,.desk .sheet{overflow-y:auto!important;scrollbar-gutter:stable}   /* 넘칠 때만 스크롤 막대 */
+.desk #pdock{padding:14px 22px 18px 30px}
+/* 내용이 짧은 화면은 세로 가운데 */
+.desk #panel:is([data-view=intro],[data-view=story],[data-view=how],[data-view=aiwait]) #pv{display:flex;flex-direction:column}
+.desk #panel:is([data-view=intro],[data-view=story],[data-view=how],[data-view=aiwait]) #pv>:first-child{margin-top:auto}
+.desk #panel:is([data-view=intro],[data-view=story],[data-view=how],[data-view=aiwait]) #pv>:last-child{margin-bottom:auto}
+/* 손잡이: 패널 왼쪽 가장자리의 세로 막대 (누르거나 오른쪽으로 끌면 닫힘) */
+.desk .grab{position:absolute;left:0;top:0;bottom:0;width:24px;height:auto;z-index:2;cursor:ew-resize}
+.desk .grab:before{width:5px;max-width:none;height:96px;transition:background .2s,height .2s}
+.desk .grab:hover:before{background:rgba(42,44,69,.5);height:120px}
+.desk .sheet .grab{display:none}
+/* 닫았을 때 오른쪽 가장자리에 남는 막대 (누르면 다시 나옴) */
+.desk #home{left:auto;right:0;top:0;bottom:0;width:56px;height:auto;align-items:center;justify-content:flex-end;padding:0 14px 0 0;cursor:pointer}
+.desk #home:before{width:7px;height:134px;border-radius:4px;box-shadow:0 1px 8px rgba(20,20,60,.3);transition:width .2s}
+.desk #home:hover:before{width:11px}
+/* 퀘스트 바 · 알림: 패널을 뺀 빈 곳의 가운데 */
+.desk #quest{right:auto;width:var(--free,100%);padding-top:22px}
+.desk .toast{left:calc(var(--free,100%)/2 - 200px);right:auto;width:400px;top:78px}
+/* 장소 · 도장판 · 굿즈 시트: 패널 자리에 오른쪽에서 */
+.desk .sheet{left:auto;right:20px;top:20px;bottom:20px;width:var(--pw);max-height:none;transform:translateX(calc(100% + 70px));border-radius:32px;background:rgba(255,255,255,.9)}
+.desk .sheet.on{transform:none}
+.desk .dim{background:rgba(20,22,50,.2)}
+/* 첫 화면 글씨 */
+.desk #bt h1{font-size:clamp(56px,6vw,92px)}
+.desk #bt .kind{font-size:20px}
+.desk #burst .skip{right:32px;bottom:28px;font-size:15px}
+/* 코스 지도 조금 더 크게, 굿즈 3D 버튼 줄 가운데 */
+.desk .map:not(#fmap){height:260px}
+.desk .g3d nav{justify-content:center}
+.desk .g3d header{padding:20px 28px 10px}
+/* 마우스를 올렸을 때 */
+@media(hover:hover){
+.desk button:not(:disabled),.desk .links a{transition:filter .15s,background .2s,transform .15s}
+.desk :is(.btn,.btn2,.links a,.addbig):not(:disabled):hover{filter:brightness(1.04);transform:translateY(-1px)}
+.desk :is(.pc,.opt,.sopt,.gdcard,.cell):hover{box-shadow:0 6px 22px rgba(40,44,90,.16)}
+.desk .gd3:hover .im{transform:translateY(-2px)}.desk .gd3 .im{transition:transform .15s}
+}
+.desk :is(button,a,[role=button]):focus-visible{outline:3px solid #3f6fb0;outline-offset:2px}
+.desk :is(.grab,#home):focus-visible{outline:none}
+.desk .grab:focus-visible:before{background:#3f6fb0;height:120px}
+.desk #home:focus-visible:before{background:#8cc8ff;width:11px}
+/* 첫 패널 · 이야기 글씨: PC에서 조금 크게 */
+.desk .intro .kick{font-size:14px}
+.desk .intro h1.t{font-size:38px;margin:12px 0 10px}
+.desk .intro .sub{font-size:17px;line-height:1.6;margin-bottom:26px}
+.desk .story h2{font-size:26px}
+.desk .story .sp p{font-size:16.5px}
