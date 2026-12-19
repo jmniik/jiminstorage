@@ -170,7 +170,7 @@ function fmt(text) {
     let s = esc(p);
     s = mentionHL(s);
     s = s.replace(/`([^`\n]+)`/g, '<code>$1</code>').replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>');
-    s = s.replace(/(https?:\/\/[^\s<]+[^\s<.,)])/g, '<a href="$1" target="_blank" rel="noopener">$1</a>');
+    s = s.replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s<)]+)\)|(https?:\/\/[^\s<]+[^\s<.,)])/g, (_, t, u, raw) => `<a href="${u || raw}" target="_blank" rel="noopener">${t || raw}</a>`);
     return s;
   }).join('');
 }
@@ -277,6 +277,9 @@ function renderMsgs(keepScroll) {
   }
   let html = '', i = 0;
   const L = S.msgs;
+  // 결론 정리 버튼: AI 둘 이상이 답한 가장 최근 질문의 마지막 답 아래에만
+  const lastA = L.filter(x => x.role === 'ai' && x.q && !x.status && !x.conclusion).pop(), round = lastA ? L.filter(x => x.q === lastA.q) : [];
+  const concId = lastA && !S.busy.has(r.id) && round.filter(x => !x.status && !x.conclusion).length > 1 && !round.some(x => x.conclusion) ? round[round.length - 1].id : '';
   while (i < L.length) {
     const m = L[i];
     if (m.role === 'system') { html += `<div class="divider">${esc(m.text)}</div>`; i++; continue; }
@@ -284,13 +287,13 @@ function renderMsgs(keepScroll) {
     const g = [m];
     while (i + g.length < L.length) {
       const n = L[i + g.length];
-      if (n.role === 'system' || (n.role === 'user' ? 'me' : n.ai) !== key || Math.floor(n.ts / 60000) !== Math.floor(m.ts / 60000)) break;
+      if (n.role === 'system' || (n.role === 'user' ? 'me' : n.ai) !== key || !!n.conclusion !== !!m.conclusion || Math.floor(n.ts / 60000) !== Math.floor(m.ts / 60000)) break;
       g.push(n);
     }
     i += g.length;
     const me = key === 'me';
     const mm = me ? null : member(m.ai);
-    const roleName = !me && r.roles && r.roles[m.ai] ? ` · ${esc(r.roles[m.ai])}` : '';
+    const roleName = m.conclusion ? ' · 결론 정리' : !me && r.roles && r.roles[m.ai] ? ` · ${esc(r.roles[m.ai])}` : '';
     let col = me ? '' : `<span class="who"><b>${esc(mm ? mm.name : m.ai)}</b>${roleName}</span>`;
     g.forEach((x, j) => {
       const last = j === g.length - 1;
@@ -298,12 +301,14 @@ function renderMsgs(keepScroll) {
       col += `<div class="line" data-mid="${x.id}">${bubbleHTML(x, me ? 'm' : 'o', j === 0)}${last ? `<span class="tm">${hhmm(x.ts)}</span>` : ''}${acts}</div>`;
       const meta = [];
       if (x.board) meta.push('보드에 추가됨');
+      if (x.searches) meta.push(`인터넷 검색 ${x.searches}번`);
       if (x.model) meta.push(esc(x.model));
       if (x.tokens) meta.push(`약 ${fmtNum(x.tokens)} 토큰`);
       if (x.status === 'stopped') meta.push('멈춤');
       if (x.status === 'error') meta.push('실패');
       if (meta.length) col += `<span class="meta">${meta.join(' · ')}</span>`;
       if (x.roles && JSON.stringify(x.roles) !== JSON.stringify(r.roles || {})) col += `<button class="btn roles-ok" data-act="confirmRoles" data-id="${x.id}">${ic('check', 15)} 이 담당으로 확정</button>`;
+      if (x.id === concId) col += `<button class="btn roles-ok" data-act="conclude" data-q="${x.q}">${ic('notes', 15)} 결론 정리</button>`;
     });
     html += `<div class="grp${me ? ' me' : ''}">${me ? '' : (mm ? avatar(mm, 38) : '')}<div class="col">${col}</div></div>`;
   }
@@ -698,6 +703,7 @@ const actions = {
     if (S.search.on) $('#searchInput').focus(); else { S.search.q = ''; $('#searchInput').value = ''; clearMarks(); $('#searchCnt').textContent = ''; }
   },
   drawer() { const d = $('#drawer'); d.classList.toggle('show'); if (d.classList.contains('show')) renderDrawer(); },
+  async conclude(el) { const r = room(); el.disabled = true; try { await api(`/api/rooms/${r.id}/conclude`, { body: { q: el.dataset.q } }); } catch (e) { el.disabled = false; toast(e.message); } },
   async stop() { const r = room(); if (r) await api(`/api/rooms/${r.id}/stop`, { body: {} }); },
   reply(el, id) {
     const m = S.msgs.find(x => x.id === id); if (!m) return;
@@ -785,7 +791,7 @@ function connect() {
     } else if (d.type === 'typing') {
       if (d.on) S.typing[d.roomId] = { ai: d.ai, label: d.label }; else if (S.typing[d.roomId] && S.typing[d.roomId].ai === d.ai) delete S.typing[d.roomId];
       if (d.roomId === S.cur) renderMsgs(true);
-    } else if (d.type === 'busy') { d.on ? S.busy.add(d.roomId) : S.busy.delete(d.roomId); if (!d.on) { delete S.typing[d.roomId]; if (d.roomId === S.cur) renderMsgs(true); } }
+    } else if (d.type === 'busy') { d.on ? S.busy.add(d.roomId) : S.busy.delete(d.roomId); if (d.on && d.roomId === S.cur) renderMsgs(true); if (!d.on) { delete S.typing[d.roomId]; if (d.roomId === S.cur) renderMsgs(true); } }
     else if (d.type === 'status') { S.status = d.status; renderSide(); }
     else if (d.type === 'usage') { S.usage = d.usage; renderUsage(); }
     else if (d.type === 'posts') { S.posts = d.posts; renderCal(); if (S.view === 'cal') renderSide(); }
