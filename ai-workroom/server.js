@@ -470,11 +470,25 @@ async function syncLink(room, x) {
   saveRooms(); broadcast({ type: 'rooms' });
   return x;
 }
+// "멈춰"처럼 멈추라는 말만 보냈을 때. "중단된 일 정리해줘" 같은 평범한 말에는 걸리지 않게 글 전체가 맞아야 한다.
+const STOP_RE = /^(야|잠깐|잠깐만|이제|다|모두|전부)?(멈춰|멈춰줘|멈춰라|스탑|스톱|중단|중단해|중단해줘|중지|중지해|중지해줘|정지|그만|그만해|그만해줘|stop)(요)?$/i;
+const isStop = t => STOP_RE.test(String(t).replace(/[\s.,!?~…ㅋㅎㅠㅜ]/g, ''));
+const sysMsg = (room, text) => { const msg = { id: uid(), ts: Date.now(), role: 'system', text }; msgs(room.id).push(msg); saveMsgs(room.id); broadcast({ type: 'message', roomId: room.id, msg }); };
+const haltMsg = (room, st) => { sysMsg(room, '멈췄어요' + (st.halted ? `. 기다리던 질문 ${st.halted}개도 취소했어요` : '')); delete st.halted; };
 // 답하는 중에 보낸 채팅은 바로 올리고 대기줄에 세운다. AI는 보낸 순서대로 답한다.
 function handleSend(room, body) {
   const um = { id: uid(), ts: Date.now(), role: 'user', text: String(body.text || ''), replyTo: body.replyTo || null, files: body.files || [] };
+  const stop = !um.files.length && isStop(um.text);
+  if (stop) um.status = 'cmd'; // AI에게 보여줄 대화에서 뺀다
   msgs(room.id).push(um); saveMsgs(room.id); broadcast({ type: 'message', roomId: room.id, msg: um });
   const cur = busy.get(room.id);
+  if (stop) {
+    if (!cur) return sysMsg(room, '지금은 답하는 중인 AI가 없어요');
+    for (const q of cur.queue) q.um.status = 'cmd';
+    cur.halted = (cur.halted || 0) + cur.queue.length; cur.queue.length = 0;
+    cur.stop = true; killTree(cur.proc);
+    return;
+  }
   if (cur) { cur.queue.push({ um, only: body.only }); return; }
   runQueue(room, { stop: false, proc: null, queue: [{ um, only: body.only }] });
 }
@@ -486,6 +500,7 @@ async function runQueue(room, st) {
       const { um, only } = st.queue.shift();
       st.stop = false; st.proc = null;
       await answer(room, um, only, st);
+      if (st.halted !== undefined) haltMsg(room, st);
     }
   } finally {
     busy.delete(room.id);
@@ -495,7 +510,7 @@ async function runQueue(room, st) {
 async function answer(room, um, only, st) {
   const list = msgs(room.id);
   // 이 질문 뒤에 다른 채팅이 올라왔으면, 어느 질문의 답인지 보이게 인용을 붙인다
-  const quote = () => list.slice(list.indexOf(um) + 1).some(x => x.role === 'user') ? { replyTo: um.id } : {};
+  const quote = () => list.slice(list.indexOf(um) + 1).some(x => x.role === 'user' && x.status !== 'cmd') ? { replyTo: um.id } : {};
   try {
     await maybeSummarize(room, st);
     const imgs = (um.files || []).filter(isImg);
@@ -513,7 +528,7 @@ async function answer(room, um, only, st) {
       broadcast({ type: 'typing', roomId: room.id, ai: m.id, on: true });
       const { sys, prompt } = buildPrompt(room, m, um, new Set(st.queue.map(q => q.um.id)));
       const pick = (room.models || {})[m.id]; // 이 톡방에서 고른 모델 (없으면 각 프로그램의 기본 모델)
-      const res = await askAI(m, sys, prompt, { model: pick && pick.id, cwd: filesDir(room.id), images: imgs, readDirs, onSpawn: p => st.proc = p });
+      const res = await askAI(m, sys, prompt, { model: pick && pick.id, cwd: filesDir(room.id), images: imgs, readDirs, onSpawn: p => { st.proc = p; if (st.stop) killTree(p); } });
       broadcast({ type: 'typing', roomId: room.id, ai: m.id, on: false });
       const msg = { id: uid(), ts: Date.now(), role: 'ai', ai: m.id, text: res.text, ...(pick ? { model: pick.name } : {}), ...quote() };
       if (res.stopped || st.stop) { msg.status = 'stopped'; msg.text = res.text || '(멈춤)'; }

@@ -263,7 +263,7 @@ function bubbleHTML(m, k, tail) {
       ? `<img src="/files/${r.id}/${encodeURIComponent(f)}" alt="" data-view>`
       : `<a class="file" href="/files/${r.id}/${encodeURIComponent(f)}" target="_blank">${ic('file', 14)}${esc(f.replace(/^[0-9a-f]{8}-/, ''))}</a>`).join('') + '</div>';
   }
-  const err = m.status ? ' err' : '';
+  const err = m.status && m.status !== 'cmd' ? ' err' : '';
   return `<span class="bub${err}" data-k="${k}" data-tail="${tail ? 1 : 0}">${inner}</span>`;
 }
 function renderMsgs(keepScroll) {
