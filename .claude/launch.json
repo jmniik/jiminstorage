@@ -146,6 +146,20 @@
         "C:/Users/LGPC/AppData/Local/AXC_team5/mvp/v1"
       ],
       "port": 8782
+    },
+    {
+      "name": "v1-hours-mock",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8783",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "C:/Users/LGPC/AppData/Local/Temp/claude/s/621494159807/scratchpad/v1-mock"
+      ],
+      "port": 8783
     }
   ]
 }
