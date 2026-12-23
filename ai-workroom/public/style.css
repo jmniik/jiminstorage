@@ -231,6 +231,7 @@ mark.cur{background:#EF9F27}
 .pvlist{display:flex;flex-direction:column;max-height:300px;overflow:auto;margin:6px 0}.pvlist button{display:flex;align-items:center;gap:8px;padding:7px 8px;border-radius:8px;text-align:left;font-size:13px;color:var(--text)}.pvlist button:hover{background:var(--hover)}.pvlist span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mentionpop{display:none;position:absolute;left:14px;bottom:calc(100% - 6px);min-width:220px;max-width:300px;background:var(--panel);border:1px solid var(--line2);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.12);padding:4px;z-index:20}
 .mentionpop.show{display:block}
+.mentionpop .mp-all{width:22px;height:22px;display:grid;place-items:center;color:var(--muted)}
 .mentionpop .mp-h{font-size:11px;color:var(--muted);padding:4px 8px 2px}
 .mentionpop button{display:flex;align-items:center;gap:8px;width:100%;padding:6px 8px;border-radius:8px;text-align:left;font-size:13.5px;color:var(--text)}
 .mentionpop button span{color:var(--muted);font-size:12px;margin-left:auto;padding-left:10px;white-space:nowrap}

@@ -358,17 +358,46 @@ const hhmm = ts => { const d = new Date(ts); return String(d.getHours()).padStar
 const nameOf = x => x.role === 'user' ? '나' : (memberById(x.ai) || { name: x.ai }).name;
 const roomMembers = room => room.members.map(memberById).filter(Boolean);
 
+// 아무도 안 부른 질문은 담당에 맞는 AI 한 명만 답한다. AI를 부르지 않고 단어로만 고른다(토큰 0).
+const TOPICS = [
+  /html|css|자바스크립트|javascript|코드|코딩|구현|개발|버그|함수|배포|사이트|홈페이지|웹|서버|반응형|통합/i,
+  /디자인|색감|색상|색깔|컬러|폰트|레이아웃|배치|이미지|사진|로고|무드|시안|비주얼|3d|렌더|썸네일|예쁘/i,
+  /조사|검색|찾아|자료|최신|최근|요즘|유행|트렌드|통계|시세|가격|출처|뉴스/i,
+  /카피|문구|대본|스크립트|제목|캡션|번역|말투|문장|소개글|글쓰기|글을|글로|글 써|초안|구성|기획|스토리/i,
+  /브금|bgm|음악|노래|효과음|사운드/i,
+  /점검|테스트|검토|오류|에러|모바일|안 돼|안돼/i,
+];
+const KIND_TOPICS = { claude: [0, 3], codex: [1, 5], gemini: [2, 4] }; // 담당을 안 정한 방에서만 쓴다
+const FOLLOW_RE = /더 |다시|계속|이어서|방금|고쳐|바꿔|줄여|늘려|짧게|길게|자세히|왜/;
+function scoreFor(text, role, kind, isLast) {
+  const has = role ? TOPICS.map((re, i) => re.test(role) ? i : -1).filter(i => i >= 0) : KIND_TOPICS[kind] || [];
+  let s = has.filter(i => TOPICS[i].test(text)).length * 2;
+  const low = text.toLowerCase();
+  s += (role || '').toLowerCase().split(/[\s·,/()]+/).filter(w => w.length > 1 && low.includes(w)).length;
+  if (isLast) s += text.length < 60 && FOLLOW_RE.test(text) ? 2.5 : 0.5; // 이어지는 말은 방금 답한 AI가 받는다
+  return s;
+}
+const lastAnswer = (room, um) => msgs(room.id).filter(x => x.role === 'ai' && !x.status && x.q !== um.id).pop();
+function autoPick(room, um, members) {
+  const ok = members.filter(m => (!status[m.id] || status[m.id].state === 'ok') && !fullWindow(m.id));
+  const pool = ok.length ? ok : members;
+  const last = msgs(room.id).filter(x => x.role === 'ai' && !x.status && !x.conclusion && x.q !== um.id).pop();
+  let best = null;
+  for (const m of pool) { const s = scoreFor(um.text, (room.roles || {})[m.id], m.kind, !!last && last.ai === m.id); if (!best || s > best.s) best = { m, s }; }
+  return best ? [best.m] : [];
+}
 function pickResponders(room, um, only) {
   const members = roomMembers(room);
   if (only && only.length) return members.filter(m => only.includes(m.id));
   const low = um.text.toLowerCase();
+  if (/@(전체|모두)/.test(low)) return members;
   const ment = members.filter(m => [m.name, m.id, ...(m.aliases || [])].some(a => low.includes('@' + String(a).toLowerCase())));
   if (ment.length) return ment;
   if (um.replyTo) {
     const t = msgs(room.id).find(x => x.id === um.replyTo);
     if (t && t.role === 'ai' && !t.conclusion) { const m = members.find(z => z.id === t.ai); if (m) return [m]; }
   }
-  return members;
+  return autoPick(room, um, members);
 }
 
 function buildPrompt(room, m, um, waiting = new Set()) {
@@ -393,6 +422,12 @@ function buildPrompt(room, m, um, waiting = new Set()) {
     let tx = list.filter(x => day(new Date(x.ts)) === t && x.id !== um.id && (room.collab || x.role === 'user' || (x.ai === m.id && !x.conclusion))).map(x => `${hhmm(x.ts)} ${nameOf(x)}: ${x.text}`).join('\n');
     if (tx.length > cap) tx = '(앞부분 생략)\n' + tx.slice(-cap);
     if (tx) p += (room.collab ? '\n[오늘 대화]\n' : '\n[오늘 나와 너의 대화] (다른 멤버의 답은 보이지 않아)\n') + tx + '\n';
+  }
+  if (!room.collab && !um.replyTo) {
+    // 바로 앞에 다른 AI가 답했으면 그 답 하나만 보여준다 ("거기에 어울리는 디자인" 같은 말을 알아듣게)
+    const pv = lastAnswer(room, um);
+    if (pv && Date.now() - pv.ts < 12 * 3600e3 && (pv.conclusion || !msgs(room.id).some(x => x.q && x.q === pv.q && x.ai === m.id && !x.status && !x.conclusion)) && (pv.conclusion || pv.ai !== m.id))
+      p += `\n[바로 앞의 답${pv.conclusion ? ' (결론 정리)' : ''}] 지금 메시지가 이 답에 이어지는 말일 때만 참고해.\n${nameOf(pv)}: ${pv.text.length > 4000 ? pv.text.slice(0, 4000) + '\n(뒷부분 생략)' : pv.text}\n`;
   }
   if (um.replyTo) { const r = msgs(room.id).find(x => x.id === um.replyTo); if (r) p += `\n[답장 대상]\n${nameOf(r)}: ${r.text}\n`; }
   const lk = (room.links || []).filter(x => x.dir && !x.error && exists(x.dir));
@@ -500,7 +535,7 @@ function handleSend(room, body) {
   const cur = busy.get(room.id);
   if (stop) {
     if (!cur) return sysMsg(room, '지금은 답하는 중인 AI가 없어요');
-    const left = cur.queue.filter(q => q.um);
+    const left = cur.queue.filter(q => q.um && !q.more);
     for (const q of left) q.um.status = 'cmd';
     cur.halted = (cur.halted || 0) + left.length; cur.queue.length = 0;
     cur.stop = true; killTree(cur.proc);
@@ -564,7 +599,7 @@ async function answer(room, um, only, st) {
         continue;
       }
       broadcast({ type: 'typing', roomId: room.id, ai: m.id, on: true });
-      const { sys, prompt } = buildPrompt(room, m, um, new Set(st.queue.filter(q => q.um).map(q => q.um.id)));
+      const { sys, prompt } = buildPrompt(room, m, um, new Set(st.queue.filter(q => q.um && !q.more).map(q => q.um.id)));
       const pick = (room.models || {})[m.id]; // 이 톡방에서 고른 모델 (없으면 각 프로그램의 기본 모델)
       const res = await askAI(m, sys, prompt, { model: pick && pick.id, cwd: filesDir(room.id), images: imgs, readDirs, search: true, onSearch: () => broadcast({ type: 'typing', roomId: room.id, ai: m.id, on: true, label: '인터넷 검색 중' }), onSpawn: p => { st.proc = p; if (st.stop) killTree(p); } });
       broadcast({ type: 'typing', roomId: room.id, ai: m.id, on: false });
@@ -887,6 +922,14 @@ async function api(req, res, u) {
       saveRooms();
       editSection(room.id, '담당', () => roomMembers(room).filter(m => room.roles[m.id]).map(m => `- ${m.name}: ${room.roles[m.id]}`));
       broadcast({ type: 'rooms' }); return send(res, 200, room);
+    }
+    if (sub === 'more' && M === 'POST') { // 한 명만 답한 질문에 나머지 AI도 답하게 한다
+      const b = await readJSONBody(req), q = msgs(room.id).find(x => x.id === b.q && x.role === 'user');
+      if (busy.has(room.id)) return send(res, 409, { error: '아직 답하는 중이에요' });
+      const rest = q ? roomMembers(room).filter(m => !answersTo(room, q.id).some(x => x.ai === m.id)).map(m => m.id) : [];
+      if (!rest.length) return send(res, 400, { error: '더 답할 AI가 없어요' });
+      runQueue(room, { stop: false, proc: null, queue: [{ um: q, only: rest, more: true }] });
+      return send(res, 200, { ok: true });
     }
     if (sub === 'conclude' && M === 'POST') {
       const b = await readJSONBody(req), q = msgs(room.id).find(x => x.id === b.q && x.role === 'user');

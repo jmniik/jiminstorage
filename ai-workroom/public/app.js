@@ -118,9 +118,10 @@ const isHtmlFile = f => /\.html?$/i.test(f);
 const roomMs = () => { const r = room(); return r ? r.members.map(member).filter(Boolean) : []; };
 const keysOf = m => [m.name, m.id, ...(m.aliases || [])].map(x => String(x).toLowerCase());
 // 서버와 같은 규칙: 글 안에 "@이름"이 있으면 그 AI만 답한다
-const mentioned = text => { const low = String(text).toLowerCase(); return roomMs().filter(m => keysOf(m).some(k => low.includes('@' + k))); };
+const ALL = { id: '*', name: '전체', aliases: ['모두'] };
+const mentioned = text => { const low = String(text).toLowerCase(); if (/@(전체|모두)/.test(low)) return roomMs(); return roomMs().filter(m => keysOf(m).some(k => low.includes('@' + k))); };
 function mentionHL(s) {
-  const names = (S.config ? S.config.members : []).flatMap(m => [m.name, m.id, ...(m.aliases || [])]).filter(Boolean).map(esc).sort((a, b) => b.length - a.length);
+  const names = (S.config ? S.config.members : []).flatMap(m => [m.name, m.id, ...(m.aliases || [])]).concat('전체', '모두').filter(Boolean).map(esc).sort((a, b) => b.length - a.length);
   if (!names.length) return s;
   const re = new RegExp('@(' + names.map(n => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')', 'gi');
   return s.replace(re, '<span class="ment">$&</span>');
@@ -131,11 +132,11 @@ function mentionCheck() {
   const mt = before.match(/(^|\s)@([^\s@]*)$/);
   if (!mt) return mentionClose();
   const q = mt[2].toLowerCase();
-  MT.list = roomMs().filter(m => keysOf(m).some(k => k.startsWith(q)));
+  MT.list = (roomMs().length > 1 ? [...roomMs(), ALL] : roomMs()).filter(m => keysOf(m).some(k => k.startsWith(q)));
   if (!MT.list.length) return mentionClose();
   MT.on = true; MT.start = pos - mt[2].length - 1; MT.i = Math.min(MT.i, MT.list.length - 1);
   const r = room();
-  $('#mentionPop').innerHTML = '<div class="mp-h">한 명만 부르기</div>' + MT.list.map((m, i) => `<button class="${i === MT.i ? 'on' : ''}" data-mi="${i}">${avatar(m, 22)}<b>${esc(m.name)}</b><span>${esc((r.roles || {})[m.id] || '')}</span></button>`).join('');
+  $('#mentionPop').innerHTML = '<div class="mp-h">누가 답할지 고르기</div>' + MT.list.map((m, i) => `<button class="${i === MT.i ? 'on' : ''}" data-mi="${i}">${m === ALL ? `<i class="mp-all">${ic('users', 16)}</i>` : avatar(m, 22)}<b>${esc(m.name)}</b><span>${m === ALL ? '다 같이 답하기' : esc((r.roles || {})[m.id] || '')}</span></button>`).join('');
   $('#mentionPop').classList.add('show');
 }
 function mentionClose() { MT.on = false; MT.i = 0; $('#mentionPop').classList.remove('show'); }
@@ -279,6 +280,8 @@ function renderMsgs(keepScroll) {
   const L = S.msgs;
   // 결론 정리 버튼: AI 둘 이상이 답한 가장 최근 질문의 마지막 답 아래에만
   const lastA = L.filter(x => x.role === 'ai' && x.q && !x.status && !x.conclusion).pop(), round = lastA ? L.filter(x => x.q === lastA.q) : [];
+  const okA = round.filter(x => !x.status && !x.conclusion).length;
+  const moreId = lastA && !S.busy.has(r.id) && okA === 1 && r.members.length > 1 ? lastA.id : '';
   const concId = lastA && !S.busy.has(r.id) && round.filter(x => !x.status && !x.conclusion).length > 1 && !round.some(x => x.conclusion) ? round[round.length - 1].id : '';
   while (i < L.length) {
     const m = L[i];
@@ -308,6 +311,7 @@ function renderMsgs(keepScroll) {
       if (x.status === 'error') meta.push('실패');
       if (meta.length) col += `<span class="meta">${meta.join(' · ')}</span>`;
       if (x.roles && JSON.stringify(x.roles) !== JSON.stringify(r.roles || {})) col += `<button class="btn roles-ok" data-act="confirmRoles" data-id="${x.id}">${ic('check', 15)} 이 담당으로 확정</button>`;
+      if (x.id === moreId) col += `<button class="btn roles-ok" data-act="more" data-q="${x.q}">${ic('users', 15)} 다른 AI 의견도 듣기</button>`;
       if (x.id === concId) col += `<button class="btn roles-ok" data-act="conclude" data-q="${x.q}">${ic('notes', 15)} 결론 정리</button>`;
     });
     html += `<div class="grp${me ? ' me' : ''}">${me ? '' : (mm ? avatar(mm, 38) : '')}<div class="col">${col}</div></div>`;
@@ -703,6 +707,7 @@ const actions = {
     if (S.search.on) $('#searchInput').focus(); else { S.search.q = ''; $('#searchInput').value = ''; clearMarks(); $('#searchCnt').textContent = ''; }
   },
   drawer() { const d = $('#drawer'); d.classList.toggle('show'); if (d.classList.contains('show')) renderDrawer(); },
+  async more(el) { const r = room(); el.disabled = true; try { await api(`/api/rooms/${r.id}/more`, { body: { q: el.dataset.q } }); } catch (e) { el.disabled = false; toast(e.message); } },
   async conclude(el) { const r = room(); el.disabled = true; try { await api(`/api/rooms/${r.id}/conclude`, { body: { q: el.dataset.q } }); } catch (e) { el.disabled = false; toast(e.message); } },
   async stop() { const r = room(); if (r) await api(`/api/rooms/${r.id}/stop`, { body: {} }); },
   reply(el, id) {
