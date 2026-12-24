@@ -182,6 +182,10 @@ const fmtNum = n => n >= 1000 ? (n / 1000).toFixed(n >= 10000 ? 0 : 1) + 'k' : S
 const VIEWS = { talk: ['chat', '톡방'], board: ['notes', '프로젝트 보드'], drawer: ['drawer', '서랍'], link: ['plug', '연결'], cal: ['calendar', '게시물 캘린더'] };
 const SLOGO = n => `<img class="slogo" src="https://cdn.jsdelivr.net/npm/simple-icons@latest/icons/${n}.svg" alt="">`;
 const LINK_IC = { folder: ic('folder', 16), github: SLOGO('github'), notion: SLOGO('notion') };
+// 채팅·서랍에서 바로 보는 사진과 영상. 영상은 누르면 크게 재생한다(채팅이 새로 그려져도 안 끊기게).
+const isVid = f => /\.(mp4|mov|webm)$/i.test(f);
+const isMedia = f => isVid(f) || /\.(png|jpe?g|gif|webp)$/i.test(f);
+const mediaTag = (rid, f) => { const u = `/files/${rid}/${encodeURIComponent(f)}`; return isVid(f) ? `<span class="vid" data-video="${u}" role="button" tabindex="0" aria-label="영상 재생"><video src="${u}#t=0.1" preload="metadata" muted playsinline></video></span>` : `<img src="${u}" alt="" data-view>`; };
 function renderRail() {
   document.querySelectorAll('.ri[data-pane]').forEach(b => { if (!b.innerHTML) b.innerHTML = ic(VIEWS[b.dataset.pane][0], 19); b.classList.toggle('on', b.dataset.pane === S.view && !$('#app').classList.contains('collapsed')); });
   document.querySelectorAll('.ri[data-icon]').forEach(b => { if (!b.innerHTML) b.innerHTML = ic(b.dataset.icon, 19); });
@@ -210,10 +214,10 @@ function renderSide() {
     }).join('') || '<div class="item dim">톡방을 만들면 생겨요</div>');
   } else if (S.view === 'drawer') {
     const files = S.msgs.flatMap(m => m.files || []);
-    const nImg = files.filter(f => /\.(png|jpe?g|gif|webp)$/i.test(f)).length;
+    const nImg = files.filter(isMedia).length;
     const nLink = new Set(S.msgs.flatMap(m => m.text.match(/https?:\/\/[^\s<>"')]+/g) || [])).size;
     const row = (tab, icn, n, cnt) => `<div class="item" data-act="openDrawer" data-tab="${tab}">${ic(icn, 16)}${n}<span class="r">${cnt ?? ''}</span></div>`;
-    h = r ? `<div class="lab">서랍 · ${esc(r.name)}</div>` + row('img', 'photo', '사진', nImg) + row('file', 'file', '파일', files.length - nImg) + row('link', 'link', '링크', nLink) + row('arc', 'drawer', '보관함', '')
+    h = r ? `<div class="lab">서랍 · ${esc(r.name)}</div>` + row('img', 'photo', '사진·영상', nImg) + row('file', 'file', '파일', files.length - nImg) + row('link', 'link', '링크', nLink) + row('arc', 'drawer', '보관함', '')
       : '<div class="lab">서랍</div><div class="item dim">톡방을 먼저 골라 주세요</div>';
   } else if (S.view === 'link') {
     const acct = (svc, n) => { const st = (S.conns || {})[svc] || {}; return `<div class="item" data-act="connAcct" data-id="${svc}">${SLOGO(svc)}${n}<span class="r">${st.on ? '키 있음' : (svc === 'github' ? '키 없음' : '키 필요')}</span></div>`; };
@@ -260,8 +264,8 @@ function bubbleHTML(m, k, tail) {
   }
   inner += `<div class="c">${fmt(m.text)}</div>`;
   if (m.files && m.files.length) {
-    inner += '<div class="att">' + m.files.map(f => /\.(png|jpe?g|gif|webp)$/i.test(f)
-      ? `<img src="/files/${r.id}/${encodeURIComponent(f)}" alt="" data-view>`
+    inner += '<div class="att">' + m.files.map(f => isMedia(f)
+      ? mediaTag(r.id, f)
       : `<a class="file" href="/files/${r.id}/${encodeURIComponent(f)}" target="_blank">${ic('file', 14)}${esc(f.replace(/^[0-9a-f]{8}-/, ''))}</a>`).join('') + '</div>';
   }
   const err = m.status && m.status !== 'cmd' ? ' err' : '';
@@ -425,10 +429,10 @@ async function renderDrawer() {
   if (!r) { b.innerHTML = ''; return; }
   const files = S.msgs.flatMap(m => (m.files || []).map(f => ({ f, ts: m.ts })));
   if (S.drawerTab === 'img') {
-    const im = files.filter(x => /\.(png|jpe?g|gif|webp)$/i.test(x.f)).reverse();
-    b.innerHTML = im.length ? `<div class="grid">${im.map(x => `<img src="/files/${r.id}/${encodeURIComponent(x.f)}" data-view alt="">`).join('')}</div>` : '<div class="dempty">공유된 사진이 없어요</div>';
+    const im = files.filter(x => isMedia(x.f)).reverse();
+    b.innerHTML = im.length ? `<div class="grid">${im.map(x => mediaTag(r.id, x.f)).join('')}</div>` : '<div class="dempty">공유된 사진·영상이 없어요</div>';
   } else if (S.drawerTab === 'file') {
-    const fl = files.filter(x => !/\.(png|jpe?g|gif|webp)$/i.test(x.f)).reverse();
+    const fl = files.filter(x => !isMedia(x.f)).reverse();
     b.innerHTML = fl.length ? fl.map(x => `<a class="drow" href="/files/${r.id}/${encodeURIComponent(x.f)}" target="_blank"${isHtmlFile(x.f) ? ` data-act="pvFile" data-f="${esc(x.f)}"` : ''}>${ic(isHtmlFile(x.f) ? 'eye' : 'file', 16)}<span>${esc(x.f.replace(/^[0-9a-f]{8}-/, ''))}</span></a>`).join('') : '<div class="dempty">공유된 파일이 없어요</div>';
   } else if (S.drawerTab === 'link') {
     const ls = [...new Set(S.msgs.flatMap(m => (m.text.match(/https?:\/\/[^\s<>"')]+/g) || [])))].reverse();
@@ -759,6 +763,8 @@ const actions = {
 document.addEventListener('click', e => {
   const v = e.target.closest('img[data-view]');
   if (v) { const d = document.createElement('div'); d.className = 'viewer'; d.innerHTML = `<img src="${v.src}" alt="">`; d.onclick = () => d.remove(); document.body.appendChild(d); return; }
+  const vd = e.target.closest('[data-video]');
+  if (vd) { const d = document.createElement('div'); d.className = 'viewer'; d.innerHTML = `<video src="${esc(vd.dataset.video)}" controls autoplay playsinline></video>`; d.onclick = ev => { if (ev.target === d) d.remove(); }; document.body.appendChild(d); return; }
   const vw = e.target.closest('[data-pane]'); if (vw) return actions.setView(vw.dataset.pane);
   const a = e.target.closest('[data-act]');
   if (a && actions[a.dataset.act]) { e.preventDefault(); return actions[a.dataset.act](a, a.dataset.id); }
