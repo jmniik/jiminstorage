@@ -183,9 +183,9 @@ const VIEWS = { talk: ['chat', '톡방'], board: ['notes', '프로젝트 보드'
 const SLOGO = n => `<img class="slogo" src="https://cdn.jsdelivr.net/npm/simple-icons@latest/icons/${n}.svg" alt="">`;
 const LINK_IC = { folder: ic('folder', 16), github: SLOGO('github'), notion: SLOGO('notion') };
 // 채팅·서랍에서 바로 보는 사진과 영상. 영상은 누르면 크게 재생한다(채팅이 새로 그려져도 안 끊기게).
-const isVid = f => /\.(mp4|mov|webm)$/i.test(f);
-const isMedia = f => isVid(f) || /\.(png|jpe?g|gif|webp)$/i.test(f);
-const mediaTag = (rid, f) => { const u = `/files/${rid}/${encodeURIComponent(f)}`; return isVid(f) ? `<span class="vid" data-video="${u}" role="button" tabindex="0" aria-label="영상 재생"><video src="${u}#t=0.1" preload="metadata" muted playsinline></video></span>` : `<img src="${u}" alt="" data-view>`; };
+const isVideoFile = f => /\.(mp4|mov|webm)$/i.test(f);
+const isMediaFile = f => isVideoFile(f) || /\.(png|jpe?g|gif|webp)$/i.test(f);
+const mediaTag = (rid, f) => { const u = `/files/${rid}/${encodeURIComponent(f)}`; return isVideoFile(f) ? `<span class="vid" data-video="${u}" role="button" tabindex="0" aria-label="영상 재생"><video src="${u}#t=0.1" preload="metadata" muted playsinline></video></span>` : `<img src="${u}" alt="" data-view>`; };
 function renderRail() {
   document.querySelectorAll('.ri[data-pane]').forEach(b => { if (!b.innerHTML) b.innerHTML = ic(VIEWS[b.dataset.pane][0], 19); b.classList.toggle('on', b.dataset.pane === S.view && !$('#app').classList.contains('collapsed')); });
   document.querySelectorAll('.ri[data-icon]').forEach(b => { if (!b.innerHTML) b.innerHTML = ic(b.dataset.icon, 19); });
@@ -214,7 +214,7 @@ function renderSide() {
     }).join('') || '<div class="item dim">톡방을 만들면 생겨요</div>');
   } else if (S.view === 'drawer') {
     const files = S.msgs.flatMap(m => m.files || []);
-    const nImg = files.filter(isMedia).length;
+    const nImg = files.filter(isMediaFile).length;
     const nLink = new Set(S.msgs.flatMap(m => m.text.match(/https?:\/\/[^\s<>"')]+/g) || [])).size;
     const row = (tab, icn, n, cnt) => `<div class="item" data-act="openDrawer" data-tab="${tab}">${ic(icn, 16)}${n}<span class="r">${cnt ?? ''}</span></div>`;
     h = r ? `<div class="lab">서랍 · ${esc(r.name)}</div>` + row('img', 'photo', '사진·영상', nImg) + row('file', 'file', '파일', files.length - nImg) + row('link', 'link', '링크', nLink) + row('arc', 'drawer', '보관함', '')
@@ -264,7 +264,7 @@ function bubbleHTML(m, k, tail) {
   }
   inner += `<div class="c">${fmt(m.text)}</div>`;
   if (m.files && m.files.length) {
-    inner += '<div class="att">' + m.files.map(f => isMedia(f)
+    inner += '<div class="att">' + m.files.map(f => isMediaFile(f)
       ? mediaTag(r.id, f)
       : `<a class="file" href="/files/${r.id}/${encodeURIComponent(f)}" target="_blank">${ic('file', 14)}${esc(f.replace(/^[0-9a-f]{8}-/, ''))}</a>`).join('') + '</div>';
   }
@@ -429,10 +429,10 @@ async function renderDrawer() {
   if (!r) { b.innerHTML = ''; return; }
   const files = S.msgs.flatMap(m => (m.files || []).map(f => ({ f, ts: m.ts })));
   if (S.drawerTab === 'img') {
-    const im = files.filter(x => isMedia(x.f)).reverse();
+    const im = files.filter(x => isMediaFile(x.f)).reverse();
     b.innerHTML = im.length ? `<div class="grid">${im.map(x => mediaTag(r.id, x.f)).join('')}</div>` : '<div class="dempty">공유된 사진·영상이 없어요</div>';
   } else if (S.drawerTab === 'file') {
-    const fl = files.filter(x => !isMedia(x.f)).reverse();
+    const fl = files.filter(x => !isMediaFile(x.f)).reverse();
     b.innerHTML = fl.length ? fl.map(x => `<a class="drow" href="/files/${r.id}/${encodeURIComponent(x.f)}" target="_blank"${isHtmlFile(x.f) ? ` data-act="pvFile" data-f="${esc(x.f)}"` : ''}>${ic(isHtmlFile(x.f) ? 'eye' : 'file', 16)}<span>${esc(x.f.replace(/^[0-9a-f]{8}-/, ''))}</span></a>`).join('') : '<div class="dempty">공유된 파일이 없어요</div>';
   } else if (S.drawerTab === 'link') {
     const ls = [...new Set(S.msgs.flatMap(m => (m.text.match(/https?:\/\/[^\s<>"')]+/g) || [])))].reverse();
