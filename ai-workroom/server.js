@@ -155,8 +155,8 @@ function run(bin, args, { cwd, input, timeout = 300000, onSpawn, onOut, shell = 
 }
 const firstJSON = s => { const i = s.indexOf('{'); if (i < 0) return null; try { return JSON.parse(s.slice(i)); } catch { return null; } };
 
-// 고를 수 있는 모델 목록. Claude Fable은 추가 결제가 필요해서 뺐다(2026-12-19 확인). GPT는 Codex가 PC에 저장해 둔 목록, Gemini는 "agy models"에서 읽는다.
-const CLAUDE_MODELS = [['haiku', 'Haiku', '가벼움'], ['sonnet', 'Sonnet', '평소용'], ['opus', 'Opus', '똑똑함']].map(([id, name, note]) => ({ id, name, note }));
+// 고를 수 있는 모델 목록. Claude Fable은 Pro에서는 막혔고 Max로 올린 뒤 된다(2026-12-25 확인). GPT는 Codex가 PC에 저장해 둔 목록, Gemini는 "agy models"에서 읽는다.
+const CLAUDE_MODELS = [['haiku', 'Haiku', '가벼움'], ['sonnet', 'Sonnet', '평소용'], ['opus', 'Opus', '똑똑함'], ['fable', 'Fable', '제일 똑똑함']].map(([id, name, note]) => ({ id, name, note }));
 // GPT: 이름 끝(luna·sol·astra·terra)이 종류, 앞 숫자가 버전. 종류마다 최신만 위에 두고 나머지는 "예전 모델"로 내린다.
 const GPT_KIND = { luna: [0, '가벼움'], sol: [1, '평소용'], astra: [2, '똑똑함'], terra: [3, '이미지 이해'] };
 function sortGpt(list) {
