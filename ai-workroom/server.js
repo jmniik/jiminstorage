@@ -453,6 +453,9 @@ function buildPrompt(room, m, um, waiting = new Set()) {
     for (const x of lk) {
       const tree = L.listTree(x.dir);
       p += `- ${({ folder: '폴더', github: 'GitHub', notion: 'Notion' })[x.type]} "${x.label}": ${x.dir}\n  파일: ${tree.join(', ') || '(비어 있음)'}${tree.length >= 60 ? ' …' : ''}\n`;
+      // 폴더에 작업실_안내.md가 있으면 내용을 바로 보여준다 (파일이 많으면 목록에서 빠질 수 있어서)
+      const gf = path.join(x.dir, '작업실_안내.md');
+      if (exists(gf)) { const g = fs.readFileSync(gf, 'utf8'); p += `  [작업실_안내.md: 이 작업의 배경과 정해진 것. 이대로 따라]\n${g.slice(0, 5000)}${g.length > 5000 ? '\n(뒷부분은 파일을 열어서 봐)' : ''}\n`; }
     }
   }
   p += `\n[지금 메시지]\n나: ${um.text}`;
