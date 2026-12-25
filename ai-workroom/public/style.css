@@ -134,7 +134,13 @@ input,textarea,select{font:inherit;color:inherit}
 .bub code{font-family:Consolas,"D2Coding",monospace;font-size:12.5px;background:rgba(0,0,0,.06);border-radius:4px;padding:0 4px}
 .bub pre code{background:none;padding:0}
 .bub a{color:#0C447C}
-.bub .att{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.bub .att{display:flex;align-items:flex-start;flex-wrap:wrap;gap:6px;margin-top:4px}
+.mkcard{display:flex;flex-direction:column;align-items:flex-start;gap:6px;background:var(--panel);border:1px solid var(--line2);border-radius:12px;padding:10px 14px;font-size:13px;max-width:360px}
+.mkcard .mkstep{color:var(--muted);font-size:12px;overflow-wrap:anywhere}
+.mkcard .btn{display:inline-flex;align-items:center;gap:5px;margin-top:2px}
+.bub .att .mkvid{margin:0}
+.bub .att video{display:block;width:240px;max-width:100%;max-height:430px;border-radius:10px;background:#000}
+.bub .att figcaption{font-size:11px;opacity:.7;margin-top:3px;max-width:240px;overflow-wrap:anywhere}
 .bub .att img{max-width:220px;max-height:220px;border-radius:8px;display:block;cursor:zoom-in}
 .bub .att a.file{display:inline-flex;align-items:center;gap:4px;font-size:12px;background:rgba(255,255,255,.6);border-radius:6px;padding:3px 8px;text-decoration:none}
 .bub .quote{font-size:12px;color:#444;border-left:2px solid rgba(0,0,0,.25);padding-left:8px;margin-bottom:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:320px}

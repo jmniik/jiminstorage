@@ -268,9 +268,30 @@ function bubbleHTML(m, k, tail) {
       ? mediaTag(r.id, f)
       : `<a class="file" href="/files/${r.id}/${encodeURIComponent(f)}" target="_blank">${ic('file', 14)}${esc(f.replace(/^[0-9a-f]{8}-/, ''))}</a>`).join('') + '</div>';
   }
+  if (m.media && m.media.length) {
+    inner += '<div class="att">' + [...m.media].sort((a, b) => /\.(mp4|webm|mov)$/i.test(b.p) - /\.(mp4|webm|mov)$/i.test(a.p)).map(f => {
+      const u = `/linked/${r.id}/${f.lid}/${f.p.split('/').map(encodeURIComponent).join('/')}?v=${m.ts}`, n = esc(f.p.split('/').pop());
+      return /\.(mp4|webm|mov)$/i.test(f.p) ? `<figure class="mkvid"><video src="${u}" controls playsinline preload="metadata"></video><figcaption>${n}</figcaption></figure>`
+        : /\.(png|jpe?g|gif|webp)$/i.test(f.p) ? `<img src="${u}" alt="" data-view>` : `<a class="file" href="${u}" target="_blank">${ic('file', 14)}${n}</a>`;
+    }).join('') + '</div>';
+  }
   const err = m.status && m.status !== 'cmd' ? ' err' : '';
   return `<span class="bub${err}" data-k="${k}" data-tail="${tail ? 1 : 0}">${inner}</span>`;
 }
+// 만들기 카드: 시작 버튼 → 진행 상황 → 끝
+const mmss = s => s >= 60 ? `${Math.floor(s / 60)}분 ${s % 60}초` : `${s}초`;
+function makeCard(x) {
+  const k = x.make, run = (S.making || {})[S.cur], b = (t, c = '') => `<button class="btn ${c}" data-act="makeGo" data-id="${x.id}">${t}</button>`;
+  if (k.state === 'running') return `<div class="mkcard"><b>만드는 중 <span data-mkat="${run ? run.at : ''}"></span></b><span class="mkstep">${esc(run ? run.step : '')}</span><button class="btn" data-act="makeStop">${ic('stop', 14)} 멈추기</button></div>`;
+  if (k.state === 'done') return `<span class="meta">만들기 끝 · ${mmss(k.secs || 0)}</span>`;
+  return `<div class="mkcard"><b>${esc(k.task)}</b>${k.state === 'ready' ? '<span class="mkstep">시작하면 Claude가 연결한 폴더에 새 파일을 만들어요</span>' : `<span class="mkstep">${k.state === 'error' ? '실패' : '멈춤'}${k.note ? ' · ' + esc(k.note) : ''}</span>`}${b(k.state === 'ready' ? '시작' : '다시 시작', 'pri')}</div>`;
+}
+function madeInfo(x) {
+  const d = x.made; if (!d.changed.length) return '';
+  return `<div class="mkcard"><b>원래 있던 파일 ${d.changed.length}개가 바뀌었어요</b><span class="mkstep">${d.changed.slice(0, 5).map(c => esc(c.p.split('/').pop()) + (c.gone ? ' (지워짐)' : '')).join(', ')}${d.changed.length > 5 ? ' …' : ''}</span>${d.reverted ? '<span class="meta">되돌렸어요</span>' : `<button class="btn" data-act="makeRevert" data-id="${x.id}">원래대로 되돌리기</button>`}</div>`;
+}
+function mkTick() { document.querySelectorAll('[data-mkat]').forEach(e => { if (+e.dataset.mkat) e.textContent = mmss(Math.max(0, Math.round((Date.now() - e.dataset.mkat) / 1000))); }); }
+setInterval(mkTick, 1000);
 function renderMsgs(keepScroll) {
   const box = $('#msgs');
   const r = room();
@@ -315,7 +336,9 @@ function renderMsgs(keepScroll) {
       if (x.status === 'error') meta.push('실패');
       if (meta.length) col += `<span class="meta">${meta.join(' · ')}</span>`;
       if (x.roles && JSON.stringify(x.roles) !== JSON.stringify(r.roles || {})) col += `<button class="btn roles-ok" data-act="confirmRoles" data-id="${x.id}">${ic('check', 15)} 이 담당으로 확정</button>`;
-      if (x.id === moreId) col += `<button class="btn roles-ok" data-act="more" data-q="${x.q}">${ic('users', 15)} 다른 AI 의견도 듣기</button>`;
+      if (x.make) col += makeCard(x);
+      if (x.made) col += madeInfo(x);
+      if (x.id === moreId && !x.make) col += `<button class="btn roles-ok" data-act="more" data-q="${x.q}">${ic('users', 15)} 다른 AI 의견도 듣기</button>`;
       if (x.id === concId) col += `<button class="btn roles-ok" data-act="conclude" data-q="${x.q}">${ic('notes', 15)} 결론 정리</button>`;
     });
     html += `<div class="grp${me ? ' me' : ''}">${me ? '' : (mm ? avatar(mm, 38) : '')}<div class="col">${col}</div></div>`;
@@ -325,8 +348,11 @@ function renderMsgs(keepScroll) {
     const tm = member(t.ai);
     html += `<div class="grp">${avatar(tm, 38)}<div class="col"><span class="who"><b>${esc(tm ? tm.name : '')}</b>${t.label ? ' · ' + esc(t.label) : ''}</span><div class="line"><span class="bub typing" data-k="o" data-tail="1"><i></i><i></i><i></i></span><button class="stop tip" data-act="stop" data-tip="멈추기" aria-label="멈추기">${ic('stop', 16)}</button></div></div></div>`;
   }
+  // 재생하던 영상은 새로 그려도 끊기지 않게 그대로 옮긴다
+  const vids = new Map([...box.querySelectorAll('video')].map(v => [v.getAttribute('src'), { v, on: !v.paused }]));
   box.innerHTML = html;
-  shapeAll(box);
+  box.querySelectorAll('video').forEach(n => { const o = vids.get(n.getAttribute('src')); if (o) { n.replaceWith(o.v); if (o.on) o.v.play().catch(() => {}); } });
+  shapeAll(box); mkTick();
   const stick = !keepScroll || atBottom;
   box.querySelectorAll('.att img').forEach(img => img.addEventListener('load', () => { shape(img.closest('.bub')); if (stick) box.scrollTop = box.scrollHeight; }, { once: true }));
   if (S.search.on && S.search.q) doSearch(false);
@@ -711,6 +737,9 @@ const actions = {
     if (S.search.on) $('#searchInput').focus(); else { S.search.q = ''; $('#searchInput').value = ''; clearMarks(); $('#searchCnt').textContent = ''; }
   },
   drawer() { const d = $('#drawer'); d.classList.toggle('show'); if (d.classList.contains('show')) renderDrawer(); },
+  async makeGo(el) { const r = room(); el.disabled = true; try { await api(`/api/rooms/${r.id}/make`, { body: { id: el.dataset.id } }); } catch (e) { el.disabled = false; toast(e.message); } },
+  async makeStop(el) { el.disabled = true; await api(`/api/rooms/${room().id}/make`, { body: { act: 'stop' } }).catch(e => toast(e.message)); },
+  async makeRevert(el) { el.disabled = true; try { await api(`/api/rooms/${room().id}/make`, { body: { act: 'revert', id: el.dataset.id } }); toast('원래대로 되돌렸어요'); } catch (e) { el.disabled = false; toast(e.message); } },
   async more(el) { const r = room(); el.disabled = true; try { await api(`/api/rooms/${r.id}/more`, { body: { q: el.dataset.q } }); } catch (e) { el.disabled = false; toast(e.message); } },
   async conclude(el) { const r = room(); el.disabled = true; try { await api(`/api/rooms/${r.id}/conclude`, { body: { q: el.dataset.q } }); } catch (e) { el.disabled = false; toast(e.message); } },
   async stop() { const r = room(); if (r) await api(`/api/rooms/${r.id}/stop`, { body: {} }); },
@@ -782,7 +811,7 @@ document.addEventListener('keydown', e => {
 // ---------- 실시간 ----------
 async function refreshState() {
   const s = await api('/api/state');
-  S.config = s.config; S.rooms = s.rooms; S.status = s.status; S.usage = s.usage; S.busy = new Set(s.busy); S.home = s.home || ''; S.conns = s.conns || {}; S.limits = s.limits || {}; S.posts = s.posts || [];
+  S.config = s.config; S.rooms = s.rooms; S.status = s.status; S.usage = s.usage; S.busy = new Set(s.busy); S.making = s.making || {}; S.home = s.home || ''; S.conns = s.conns || {}; S.limits = s.limits || {}; S.posts = s.posts || [];
   renderSide(); renderHeader(); renderCal();
 }
 function notify(roomId, m) {
@@ -799,6 +828,11 @@ function connect() {
       if (d.roomId === S.cur) { S.msgs.push(d.msg); renderMsgs(true); if ($('#drawer').classList.contains('show')) renderDrawer(); if (S.view === 'drawer') renderSide(); }
       else if (d.msg.role === 'ai') { S.unread[d.roomId] = (S.unread[d.roomId] || 0) + 1; renderSide(); }
       if (d.msg.role === 'ai' && !d.msg.status) notify(d.roomId, d.msg);
+    } else if (d.type === 'msgupdate') {
+      if (d.roomId === S.cur) { const i = S.msgs.findIndex(x => x.id === d.msg.id); if (i >= 0) { S.msgs[i] = d.msg; renderMsgs(true); } }
+    } else if (d.type === 'make') {
+      const had = !!(S.making || {})[S.cur]; S.making = d.making; const cur = d.making[S.cur], st = document.querySelector('.mkcard [data-mkat]');
+      if (cur && had && st) { st.dataset.mkat = cur.at; st.closest('.mkcard').querySelector('.mkstep').textContent = cur.step; mkTick(); } else if (had || cur) renderMsgs(true);
     } else if (d.type === 'typing') {
       if (d.on) S.typing[d.roomId] = { ai: d.ai, label: d.label }; else if (S.typing[d.roomId] && S.typing[d.roomId].ai === d.ai) delete S.typing[d.roomId];
       if (d.roomId === S.cur) renderMsgs(true);
