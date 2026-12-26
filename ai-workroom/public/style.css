@@ -233,6 +233,8 @@ mark.cur{background:#EF9F27}
 .tip:hover::after{content:attr(data-tip);position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);background:#2C2C2A;color:#fff;font-size:12px;padding:4px 8px;border-radius:6px;white-space:nowrap;z-index:80;pointer-events:none}
 .chat-h .tools .tip:hover::after,.box .tip:last-of-type:hover::after{left:auto;right:0;transform:none}
 .box .tip:hover::after{top:auto;bottom:calc(100% + 6px)}
+/* 멈추기 안내는 옆에 띄운다. 아래에 띄우면 채팅창이 길어져 화면이 떨린다 */
+.stop.tip:hover::after{top:50%;left:calc(100% + 6px);transform:translateY(-50%)}
 
 .pvlist{display:flex;flex-direction:column;max-height:300px;overflow:auto;margin:6px 0}.pvlist button{display:flex;align-items:center;gap:8px;padding:7px 8px;border-radius:8px;text-align:left;font-size:13px;color:var(--text)}.pvlist button:hover{background:var(--hover)}.pvlist span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mentionpop{display:none;position:absolute;left:14px;bottom:calc(100% - 6px);min-width:220px;max-width:300px;background:var(--panel);border:1px solid var(--line2);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.12);padding:4px;z-index:20}
