@@ -222,7 +222,7 @@ async function askAI(m, sys, prompt, o = {}) {
     mk(path.dirname(sysFile)); fs.writeFileSync(sysFile, sys, 'utf8');
     const dirs = o.readDirs || [];
     // 연결 자료가 있으면 읽기 도구(Read·Glob·Grep)만 켜고 그 폴더만 열어준다
-    const tools = [dirs.length ? 'Read,Glob,Grep' : (imgs.length ? 'Read' : ''), o.search ? 'WebSearch' : ''].filter(Boolean).join(',');
+    const tools = [dirs.length ? 'Read,Glob,Grep' : (imgs.length || o.hasImages ? 'Read' : ''), o.search ? 'WebSearch' : ''].filter(Boolean).join(',');
     // 만들기: 연결한 폴더 안에서만 쓰고, 허락한 명령만 돌린다(나머지는 물어보지 않고 거절)
     const args = o.make ? ['-p', '--output-format', 'stream-json', '--verbose', '--no-session-persistence', '--strict-mcp-config', '--setting-sources', 'user', '--permission-mode', 'dontAsk',
       '--tools', 'Read,Glob,Grep,Write,Edit,Bash,WebSearch', '--allowedTools', 'Read', 'Glob', 'Grep', 'WebSearch', 'Edit(./**)', ...['python', 'ffmpeg', 'ffprobe', 'ls', 'mkdir', 'cp -n'].map(c => `Bash(${c}:*)`),
@@ -425,6 +425,25 @@ function pickResponders(room, um, only) {
   return autoPick(room, um, members);
 }
 
+// 이 AI가 볼 수 있는 톡방 이미지. AI는 매번 새로 시작해서 자기가 만든 이미지도 기억 못 하니, 물을 때마다 다시 알려준다.
+// attach = 바로 붙여 보낼 것(지금·답장 대상 + 이미지 얘기 중이면 최근 것까지 최대 10장), all = 목록으로만 알려줄 것(최근 30장)
+const IMG_TALK = /이미지|그림|사진|로고|마스코트|캐릭터|썸네일|시안|레퍼런스|워터마크|디자인|그려|원본/;
+function roomImages(room, m, um, waiting = new Set()) {
+  const dir = filesDir(room.id);
+  const pics = x => ((x && x.files) || []).filter(f => isImg(f) && exists(path.join(dir, f)));
+  const list = msgs(room.id);
+  const rp = um.replyTo && list.find(x => x.id === um.replyTo);
+  const direct = [...new Set([...pics(rp), ...pics(um)])];
+  const at = list.indexOf(um);
+  const seen = (at < 0 ? list : list.slice(0, at)).filter(x => x.role !== 'system' && !x.status && !waiting.has(x.id)); // 서랍에 있는 이미지는 협업 모드와 상관없이 모든 AI가 본다
+  const all = new Map(); // 파일 → 어느 채팅의 몇 번째 이미지인지 (같은 이미지가 또 나오면 최근 것으로)
+  for (const x of [...seen, ...(rp ? [rp] : []), um]) pics(x).forEach((f, i, a) => { all.delete(f); all.set(f, { x, i, n: a.length }); });
+  const talk = IMG_TALK.test(um.text) || direct.length || seen.slice(-6).some(x => pics(x).length);
+  const recent = talk ? [...all].filter(([, v]) => um.ts - v.x.ts < 12 * 3600e3).map(([f]) => f).filter(f => !direct.includes(f)) : [];
+  const room10 = Math.max(0, 10 - direct.length);
+  return { dir, direct, attach: [...(room10 ? recent.slice(-room10) : []), ...direct], all: [...all].slice(-30) };
+}
+
 function buildPrompt(room, m, um, waiting = new Set()) {
   const mem = roomMembers(room);
   const roles = room.roles || {};
@@ -448,7 +467,7 @@ function buildPrompt(room, m, um, waiting = new Set()) {
   {
     // 협업 모드: 오늘 대화 전부(최대 12,000자). 끄면: 나와 이 AI 둘만의 대화(최대 6,000자), 다른 AI 답은 뺀다.
     const t = day(), cap = room.collab ? 12000 : 6000;
-    let tx = list.filter(x => day(new Date(x.ts)) === t && x.id !== um.id && (room.collab || x.role === 'user' || (x.ai === m.id && !x.conclusion))).map(x => `${hhmm(x.ts)} ${nameOf(x)}: ${x.text}`).join('\n');
+    let tx = list.filter(x => day(new Date(x.ts)) === t && x.id !== um.id && (room.collab || x.role === 'user' || (x.ai === m.id && !x.conclusion))).map(x => `${hhmm(x.ts)} ${nameOf(x)}: ${x.text}${(x.files || []).some(isImg) ? ` (이미지: ${x.files.filter(isImg).join(', ')})` : ''}`).join('\n');
     if (tx.length > cap) tx = '(앞부분 생략)\n' + tx.slice(-cap);
     if (tx) p += (room.collab ? '\n[오늘 대화]\n' : '\n[오늘 나와 너의 대화] (다른 멤버의 답은 보이지 않아)\n') + tx + '\n';
   }
@@ -470,13 +489,22 @@ function buildPrompt(room, m, um, waiting = new Set()) {
       if (exists(gf)) { const g = fs.readFileSync(gf, 'utf8'); p += `  [작업실_안내.md: 이 작업의 배경과 정해진 것. 이대로 따라]\n${g.slice(0, 5000)}${g.length > 5000 ? '\n(뒷부분은 파일을 열어서 봐)' : ''}\n`; }
     }
   }
+  const im = roomImages(room, m, um, waiting);
+  if (im.all.length) {
+    p += `\n[이 방의 이미지] 오래된 것부터. 폴더: ${im.dir}\n`;
+    for (const [f, v] of im.all) {
+      const no = m.kind === 'codex' ? im.attach.indexOf(f) + 1 : 0;
+      p += `- ${f}: ${day(new Date(v.x.ts))} ${hhmm(v.x.ts)} ${nameOf(v.x)}${v.n > 1 ? `, 그 채팅의 ${v.i + 1}번째` : ''}${no ? `, 첨부 ${no}번` : ''}${im.direct.includes(f) ? (v.x === um ? ' ← 지금 올린 것' : ' ← 답장 대상') : ''} "${v.x.text.replace(/\s+/g, ' ').slice(0, 60)}"\n`;
+    }
+    p += '이전 이미지를 고치거나 합치거나 참고하라는 말이면 대화를 보고 어느 이미지인지 찾아서 그 원본을 기준으로 해. 첨부되지 않은 이미지는 위 폴더에서 파일을 열어서 봐. 원본이 안 보인다거나 다시 올려 달라고 하기 전에 먼저 여기서 찾아.\n';
+  }
   p += `\n[지금 메시지]\n나: ${um.text}`;
   for (const f of (um.files || []).filter(f => !isImg(f))) {
     const fp = path.join(filesDir(room.id), f);
     if (isText(f) && exists(fp) && fs.statSync(fp).size < 30000) p += `\n\n[첨부 파일: ${f}]\n` + fs.readFileSync(fp, 'utf8');
     else p += `\n(첨부 파일: ${f})`;
   }
-  return { sys, prompt: p };
+  return { sys, prompt: p, images: m.kind === 'codex' ? im.attach : im.direct, hasImages: im.all.length > 0 };
 }
 
 function postProcess(room, m, msg) {
@@ -694,8 +722,6 @@ async function answer(room, um, only, st) {
   const quote = () => list.slice(list.indexOf(um) + 1).some(x => x.role === 'user' && x.status !== 'cmd') ? { replyTo: um.id } : {};
   try {
     await maybeSummarize(room, st);
-    const rp = um.replyTo && list.find(x => x.id === um.replyTo); // 이미지가 있는 채팅에 답장하면 그 이미지도 같이 보여준다 ("이거 고쳐줘")
-    const imgs = [...new Set([...((rp && rp.files) || []), ...(um.files || [])])].filter(f => isImg(f) && exists(path.join(filesDir(room.id), f)));
     for (const x of room.links || []) if (x.type !== 'folder' && Date.now() - (x.syncedAt || 0) > 3600e3) await syncLink(room, x).catch(() => {});
     const readDirs = (room.links || []).filter(x => x.dir && !x.error && exists(x.dir)).map(x => x.dir);
     for (const m of pickResponders(room, um, only)) {
@@ -708,9 +734,9 @@ async function answer(room, um, only, st) {
         continue;
       }
       broadcast({ type: 'typing', roomId: room.id, ai: m.id, on: true });
-      const { sys, prompt } = buildPrompt(room, m, um, new Set(st.queue.filter(q => q.um && !q.more).map(q => q.um.id)));
+      const { sys, prompt, images, hasImages } = buildPrompt(room, m, um, new Set(st.queue.filter(q => q.um && !q.more).map(q => q.um.id)));
       const pick = (room.models || {})[m.id]; // 이 톡방에서 고른 모델 (없으면 각 프로그램의 기본 모델)
-      const res = await askAI(m, sys, prompt, { model: pick && pick.id, cwd: filesDir(room.id), images: imgs, makeImages: true, readDirs, search: true, onSearch: () => broadcast({ type: 'typing', roomId: room.id, ai: m.id, on: true, label: '인터넷 검색 중' }), onSpawn: p => { st.proc = p; if (st.stop) killTree(p); } });
+      const res = await askAI(m, sys, prompt, { model: pick && pick.id, cwd: filesDir(room.id), images, hasImages, makeImages: true, readDirs, search: true, onSearch: () => broadcast({ type: 'typing', roomId: room.id, ai: m.id, on: true, label: '인터넷 검색 중' }), onSpawn: p => { st.proc = p; if (st.stop) killTree(p); } });
       broadcast({ type: 'typing', roomId: room.id, ai: m.id, on: false });
       const msg = { id: uid(), ts: Date.now(), role: 'ai', ai: m.id, q: um.id, text: res.text, ...(res.files && res.files.length ? { files: res.files } : {}), ...(res.searches ? { searches: res.searches } : {}), ...(pick ? { model: pick.name } : {}), ...quote() };
       if (res.stopped || st.stop) { msg.status = 'stopped'; msg.text = res.text || '(멈춤)'; }
