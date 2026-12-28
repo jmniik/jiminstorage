@@ -225,7 +225,7 @@ function renderSide() {
   }
   $('#sideScroll').innerHTML = h;
   const p = c.profile || { name: '나', role: '' };
-  $('#me').innerHTML = `${p.avatar ? `<div class="av" style="width:30px;height:30px"><img class="photo" src="${esc(p.avatar)}" alt=""></div>` : `<div class="av" style="width:30px;height:30px;background:#C4E992;color:#27500A;font-size:13px">${esc(p.name.slice(0, 1))}</div>`}<div class="who"><b>${esc(p.name)}</b><span>${esc(p.role || '')}</span></div><span class="more">${ic('dots', 16)}</span>`;
+  $('#me').innerHTML = `${p.avatar ? `<div class="av" style="width:30px;height:30px"><img class="photo" src="${esc(p.avatar)}" alt=""></div>` : `<div class="av" style="width:30px;height:30px;background:#BED4E8;color:#1F3A52;font-size:13px">${esc(p.name.slice(0, 1))}</div>`}<div class="who"><b>${esc(p.name)}</b><span>${esc(p.role || '')}</span></div><span class="more">${ic('dots', 16)}</span>`;
   renderRail(); renderUsage();
 }
 // 실제 사용 한도 (데스크앱 등에서 쓴 양까지 포함). 리셋 시각이 지난 값은 0으로 본다.
@@ -298,21 +298,12 @@ function threadRoots(L) {
   return root;
 }
 const whenLabel = ts => { const d = new Date(ts); return (d.toDateString() === new Date().toDateString() ? '' : `${d.getMonth() + 1}월 ${d.getDate()}일 `) + hhmm(ts); };
-const composer = () => $('.composer');
-// 답글 칸으로 옮겼던 입력창을 맨 아래로 되돌린다
-function dockComposer() {
-  const c = composer(); if (!c.classList.contains('inline')) return;
-  const f = document.activeElement === ta();
-  c.classList.remove('inline'); $('#msgs').after(c); if (f) ta().focus({ preventScroll: true });
-}
 function renderMsgs(keepScroll) {
   const box = $('#msgs');
   const r = room();
   const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
   const L = S.msgs;
   if (S.reply && !L.some(x => x.id === S.reply.id)) { S.reply = null; updateReply(); }
-  $('#newPost').classList.toggle('show', !!S.reply);
-  if (!S.reply) dockComposer();
   if (!r) { box.innerHTML = `<div class="empty">왼쪽에서 톡방을 고르거나<br><button class="btn" data-act="newRoom" style="margin-top:10px">새 톡방 만들기</button></div>`; return; }
   if (!L.length && !S.typing[r.id]) {
     box.innerHTML = `<div class="empty">아직 대화가 없어요.<br>프로젝트 보드에 목표를 적고 "역할 정하기"를 눌러 보거나,<br>바로 메시지를 보내 보세요.</div>`;
@@ -327,7 +318,7 @@ function renderMsgs(keepScroll) {
   for (const x of L) if (root.get(x.id) !== x.id) { const k = root.get(x.id); subs.has(k) ? subs.get(k).push(x) : subs.set(k, [x]); }
 
   const cell = (x, sub, prev) => {
-    const me = x.role === 'user', mm = me ? { color: "#C4E992", ...(S.config.profile || { name: "나" }) } : member(x.ai);
+    const me = x.role === 'user', mm = me ? { color: "#BED4E8", ...(S.config.profile || { name: "나" }) } : member(x.ai);
     const roleName = x.conclusion ? '결론 정리' : !me && r.roles && r.roles[x.ai] ? esc(r.roles[x.ai]) : '';
     const acts = `<span class="acts"><button data-act="save" data-id="${x.id}" title="파일로 저장">${ic('download', 15)}</button><button data-act="copy" data-id="${x.id}" title="복사">${ic('copy', 15)}</button>${x.role === 'ai' && !x.status ? `<button data-act="toCal" data-id="${x.id}" title="캘린더에 넣기">${ic('calendar', 15)}</button>` : ''}</span>`;
     const meta = [whenLabel(x.ts)];
@@ -348,7 +339,7 @@ function renderMsgs(keepScroll) {
     return `<div class="cm${me ? ' mine' : ''}${sub ? ' sub' : ''}" data-mid="${x.id}">${mm ? avatar(mm, sub ? 26 : 36) : ''}<div class="cb"><div class="who"><b>${esc(mm ? mm.name : x.ai)}</b>${roleName ? `<span>${roleName}</span>` : ''}</div>${bubbleHTML(x, quote)}<div class="ft"><span>${meta.join(' · ')}</span><button data-act="reply" data-id="${x.id}">답글 달기</button></div>${more}</div>${acts}</div>`;
   };
   const rows = [], add = (key, html) => rows.push({ key, html });
-  const put = (x, sub, prev) => { add(x.id, cell(x, sub, prev)); if (S.reply && S.reply.id === x.id) rows.push({ key: 'composer', sub }); };
+  const put = (x, sub, prev) => add(x.id, cell(x, sub, prev));
   const t = S.typing[r.id], tm = t && member(t.ai), tRoot = t && t.q && root.has(t.q) && root.get(t.q) !== t.q ? root.get(t.q) : '';
   const typing = sub => add('typing', `<div class="cm${sub ? ' sub' : ''}">${avatar(tm, sub ? 26 : 36)}<div class="cb"><div class="who"><b>${esc(tm ? tm.name : '')}</b>${t.label ? `<span>${esc(t.label)}</span>` : ''}</div><div class="line"><span class="typing"><i></i><i></i><i></i></span><button class="stop tip" data-act="stop" data-tip="멈추기" aria-label="멈추기">${ic('stop', 16)}</button></div></div></div>`);
   let prev = '';
@@ -368,18 +359,17 @@ function renderMsgs(keepScroll) {
   }
   if (t && !tRoot) typing(false);
 
-  // 바뀐 칸만 새로 그린다. 쓰고 있는 답글 칸이나 재생 중인 영상이 끊기지 않게.
+  // 바뀐 칸만 새로 그린다. 재생 중인 영상이 끊기지 않게.
   const vids = new Map([...box.querySelectorAll('video')].map(v => [v.getAttribute('src'), { v, on: !v.paused }]));
   const old = new Map([...box.children].filter(n => n._key).map(n => [n._key, n])), fresh = [];
   const nodes = rows.map(o => {
-    if (o.key === 'composer') { const c = composer(); c.classList.toggle('sub', !!o.sub); return c; }
     const had = old.get(o.key); if (had && had._html === o.html) return had;
     const d = document.createElement('div'); d.innerHTML = o.html; const n = d.firstElementChild; n._key = o.key; n._html = o.html; fresh.push(n); return n;
   });
-  const keep = new Set(nodes), c = composer(), f = document.activeElement === ta();
+  const keep = new Set(nodes);
   for (const n of [...box.children]) if (!keep.has(n)) n.remove();
   nodes.forEach((n, i) => { if (box.children[i] !== n) box.insertBefore(n, box.children[i] || null); });
-  if (keep.has(c)) { c.classList.add('inline'); if (f && document.activeElement !== ta()) ta().focus({ preventScroll: true }); }
+  markReply();
   for (const n of fresh) n.querySelectorAll('video').forEach(v => { const o = vids.get(v.getAttribute('src')); if (o) { v.replaceWith(o.v); if (o.on) o.v.play().catch(() => {}); } });
   mkTick();
   const stick = !keepScroll || atBottom;
@@ -409,12 +399,13 @@ async function loadRoom(id) {
 // ---------- 입력 ----------
 const ta = () => $('#input');
 function autosize() { const t = ta(); t.style.height = 'auto'; t.style.height = Math.min(180, t.scrollHeight) + 'px'; }
-function updateReply() {
-  const b = $('#replyBar');
-  if (!S.reply) { b.classList.remove('show'); return; }
-  b.classList.add('show');
-  b.querySelector('.q').textContent = `${S.reply.name}에 답글 다는 중`;
-}
+const PH = $('#input') ? $('#input').placeholder : '메시지 입력 (@이름은 그 AI만, @전체는 다 같이)';
+// 인스타처럼 입력칸은 맨 아래 하나. 답글을 달 때는 고른 글만 회색으로 표시한다.
+function markReply() { document.querySelectorAll('#msgs .cm').forEach(n => {
+  const on = !!S.reply && n.dataset.mid === S.reply.id, b = n.querySelector('[data-act="reply"]');
+  n.classList.toggle('target', on); if (b) b.textContent = on ? '답글 취소' : '답글 달기';
+}); }
+function updateReply() { ta().placeholder = S.reply ? `${S.reply.name}에 답글 달기` : PH; markReply(); }
 function renderChips() {
   $('#chips').innerHTML = S.files.map((f, i) => `<span class="chip">${f.thumb ? `<img src="${f.thumb}" alt="">` : ic('file', 14)}${esc(f.label)}<button class="ibtn" data-act="rmFile" data-i="${i}" style="width:20px;height:20px">${ic('x', 13)}</button></span>`).join('');
 }
@@ -444,12 +435,12 @@ async function sendMsg() {
   if (!text && !S.files.length) return;
   if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission();
   const files = S.files, reply = S.reply;
-  ta().value = ''; autosize(); updateTo(); S.files = []; renderChips(); S.reply = null; updateReply(); if (reply) renderMsgs(true);
+  ta().value = ''; autosize(); updateTo(); S.files = []; renderChips(); S.reply = null; updateReply();
   try {
     await api(`/api/rooms/${r.id}/send`, { body: { text, replyTo: reply && reply.id, files: files.map(f => f.name) } });
   } catch (e) {
     toast(e.message);
-    if (!ta().value && !S.files.length && S.cur === r.id) { ta().value = text; autosize(); updateTo(); S.files = files; renderChips(); S.reply = reply; updateReply(); if (reply) renderMsgs(true); }
+    if (!ta().value && !S.files.length && S.cur === r.id) { ta().value = text; autosize(); updateTo(); S.files = files; renderChips(); S.reply = reply; updateReply(); }
   }
 }
 
@@ -784,9 +775,10 @@ const actions = {
   async conclude(el) { const r = room(); el.disabled = true; try { await api(`/api/rooms/${r.id}/conclude`, { body: { q: el.dataset.q } }); } catch (e) { el.disabled = false; toast(e.message); } },
   async stop() { const r = room(); if (r) await api(`/api/rooms/${r.id}/stop`, { body: {} }); },
   reply(el, id) {
+    if (S.reply && S.reply.id === id) return actions.cancelReply(); // 한 번 더 누르면 취소
     const m = S.msgs.find(x => x.id === id); if (!m) return;
     S.reply = { id, name: m.role === 'user' ? '내 글' : `${(member(m.ai) || {}).name} 글`, text: m.text.replace(/\s+/g, ' ').slice(0, 60) };
-    updateReply(); renderMsgs(true); ta().focus({ preventScroll: true }); composer().scrollIntoView({ block: 'nearest' });
+    updateReply(); ta().focus(); rowOf(id).scrollIntoView({ block: 'end' }); // 고른 글이 입력칸 바로 위에 오게
   },
   openTh(el, id) { S.openTh.has(id) ? S.openTh.delete(id) : S.openTh.add(id); renderMsgs(true); },
   jump(el, id) { el.classList.remove('show'); const n = rowOf(id); if (n) n.scrollIntoView({ block: 'start' }); },
@@ -828,7 +820,7 @@ const actions = {
   async pvOpen() { if (!PV) return; const w = window.open('about:blank', '_blank'); const u = PV.code != null ? (await api('/api/pv', { body: { code: PV.code } })).url : PV.url; if (w) w.location = u; else window.open(u, '_blank'); },
   pvClose() { closePreview(); },
   rmFile(el) { S.files.splice(+el.dataset.i, 1); renderChips(); },
-  cancelReply() { S.reply = null; updateReply(); renderMsgs(true); ta().focus({ preventScroll: true }); },
+  cancelReply() { S.reply = null; updateReply(); ta().focus(); },
 };
 
 document.addEventListener('click', e => {
