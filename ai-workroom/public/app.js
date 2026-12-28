@@ -238,6 +238,17 @@ function renderUsage() {
   const C = 2 * Math.PI * 7, len = C * top.used / 100, col = limColor(top.used, top.color);
   $('#usage').innerHTML = `<svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="7" fill="none" stroke="var(--line)" stroke-width="2.5"/><circle cx="9" cy="9" r="7" fill="none" stroke="${esc(col)}" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="${len.toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 9 9)" ${top.used ? '' : 'opacity="0"'}/></svg><b>사용 한도</b><span class="imgn" title="오늘 GPT가 만든 이미지">${ic('photo', 14)}${(S.images || {}).today || 0}장</span><span class="pct" title="${esc(top.who)}" style="${top.used >= 90 ? 'color:#E24B4A' : ''}">${top.used}%</span>`;
 }
+// 프로필 사진: 큰 사진을 작은 동그라미에 바로 넣으면 선이 깨져 보여서, 가운데를 정사각형으로 잘라 144px로 곱게 줄여서 올린다
+async function shrinkAvatar(file, N = 144) {
+  const bmp = await createImageBitmap(file), s = Math.min(bmp.width, bmp.height);
+  let src = bmp, sx = (bmp.width - s) / 2, sy = (bmp.height - s) / 2, cur = s;
+  while (true) { // 한 번에 줄이지 않고 절반씩 줄여야 선이 안 깨진다
+    const n = Math.max(N, Math.ceil(cur / 2)), cv = document.createElement("canvas"); cv.width = cv.height = n;
+    const g = cv.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(src, sx, sy, cur, cur, 0, 0, n, n);
+    src = cv; sx = sy = 0; cur = n; if (n === N) break;
+  }
+  return new Promise(r => src.toBlob(r, "image/png"));
+}
 // ---------- 채팅 ----------
 function renderHeader() {
   const r = room();
@@ -325,7 +336,7 @@ function renderMsgs(keepScroll) {
     if (x.board) meta.push('보드에 추가됨');
     if (x.searches) meta.push(`인터넷 검색 ${x.searches}번`);
     if (x.model) meta.push(esc(x.model));
-    if (x.tokens) meta.push(`약 ${fmtNum(x.tokens)} 토큰`);
+    for (const w of x.lim || []) meta.push(`<span class="${w.to >= 80 ? 'hot' : ''}">${esc(w.name)} 한도 ${w.from !== undefined ? w.from + '% → ' : ''}${w.to}%</span>`);
     if (x.status === 'stopped') meta.push('멈춤');
     if (x.status === 'error') meta.push('실패');
     let more = '';
@@ -336,7 +347,7 @@ function renderMsgs(keepScroll) {
     if (x.id === concId) more += `<button class="btn roles-ok" data-act="conclude" data-q="${x.q}">${ic('notes', 15)} 결론 정리</button>`;
     // 바로 위 글에 단 답글이면 누구한테 단 건지 뻔하니까 인용을 뺀다
     const quote = x.replyTo && x.replyTo !== prev && x.replyTo !== root.get(x.id);
-    return `<div class="cm${me ? ' mine' : ''}${sub ? ' sub' : ''}" data-mid="${x.id}">${mm ? avatar(mm, sub ? 26 : 36) : ''}<div class="cb"><div class="who"><b>${esc(mm ? mm.name : x.ai)}</b>${roleName ? `<span>${roleName}</span>` : ''}</div>${bubbleHTML(x, quote)}<div class="ft"><span>${meta.join(' · ')}</span><button data-act="reply" data-id="${x.id}">답글 달기</button></div>${more}</div>${acts}</div>`;
+    return `<div class="cm${me ? ' mine' : ''}${sub ? ' sub' : ''}" data-mid="${x.id}">${mm ? avatar(mm, sub ? 26 : 36) : ''}<div class="cb"><div class="who"><b>${esc(mm ? mm.name : x.ai)}</b>${roleName ? `<span>${roleName}</span>` : ''}</div>${bubbleHTML(x, quote)}<div class="ft"><span>${meta.join(' · ')}</span><button data-act="reply" data-id="${x.id}">답글 달기</button>${x.tokens ? `<span class="tk">약 ${fmtNum(x.tokens)} 토큰</span>` : ''}</div>${more}</div>${acts}</div>`;
   };
   const rows = [], add = (key, html) => rows.push({ key, html });
   const put = (x, sub, prev) => add(x.id, cell(x, sub, prev));
@@ -639,7 +650,7 @@ const actions = {
     const p = pop(`<button data-a="nm">${ic('pencil', 16)}이름 바꾸기</button><button data-a="role">${ic('pencil', 16)}한 줄 소개 바꾸기</button><button data-a="photo">${ic('photo', 16)}프로필 사진 바꾸기</button>${pr.avatar ? `<button data-a="reset">${ic('refresh', 16)}사진 지우기</button>` : ''}`, el, { menu: true });
     p.querySelector('[data-a=nm]').onclick = () => askText('내 이름', pr.name || '', el, v => api('/api/config', { body: { profile: { name: v } } }));
     p.querySelector('[data-a=role]').onclick = () => askText('한 줄 소개', pr.role || '', el, v => api('/api/config', { body: { profile: { role: v } } }), '소개');
-    p.querySelector('[data-a=photo]').onclick = () => { closePop(); const f = document.createElement('input'); f.type = 'file'; f.accept = 'image/*'; f.onchange = async () => { const file = f.files[0]; if (!file) return; const ext = (file.name.split('.').pop() || 'png').toLowerCase(); await api(`/api/profile/avatar?ext=${ext}`, { method: 'POST', body: file, raw: true }); }; f.click(); };
+    p.querySelector('[data-a=photo]').onclick = () => { closePop(); const f = document.createElement('input'); f.type = 'file'; f.accept = 'image/*'; f.onchange = async () => { const file = f.files[0]; if (!file) return; const blob = await shrinkAvatar(file).catch(() => null); await api(`/api/profile/avatar?ext=${blob ? 'png' : (file.name.split('.').pop() || 'png').toLowerCase()}`, { method: 'POST', body: blob || file, raw: true }); }; f.click(); };
     const rs = p.querySelector('[data-a=reset]'); if (rs) rs.onclick = async () => { closePop(); await api('/api/config', { body: { profile: { resetAvatar: true } } }); };
   },
   connAcct(el, svc) {
@@ -676,7 +687,7 @@ const actions = {
     const p = pop(`<h3>${ic('chip', 17)}이 톡방에서 쓸 모델</h3><p>이 톡방에만 적용돼요. 가벼울수록 빠르고 한도를 덜 써요. 평소용으로 쓰다가 답이 아쉬우면 똑똑한 걸로 올려 보세요.</p>${ms.map(m => {
       const cur = ((r.models || {})[m.id] || {}).id || '', l = all[m.id] || [], old = l.filter(x => x.old);
       const opt = x => `<option value="${esc(x.id)}"${x.id === cur ? ' selected' : ''}>${x.note ? esc(x.note) + ' · ' : ''}${esc(x.name)}</option>`;
-      return `<label class="mdl">${avatar(m, 22)}<b>${esc(m.name)}</b>${l.length ? `<select data-m="${m.id}"><option value="">기본${m.kind === 'claude' ? ' (Opus)' : ''}</option>${l.filter(x => !x.old).map(opt).join('')}${old.length ? `<optgroup label="예전 모델">${old.map(opt).join('')}</optgroup>` : ''}</select>` : '<span class="pmuted">고를 수 있는 모델이 없어요</span>'}</label>`;
+      return `<label class="mdl">${avatar(m, 22)}<b>${esc(m.name)}</b>${l.length ? `<select data-m="${m.id}"><option value="">기본${m.kind === 'claude' && S.config.claudeDefault ? ` (${esc((S.config.claudeDefault.match(/haiku|sonnet|opus|fable/i) || [S.config.claudeDefault])[0].replace(/^./, c => c.toUpperCase()))})` : ''}</option>${l.filter(x => !x.old).map(opt).join('')}${old.length ? `<optgroup label="예전 모델">${old.map(opt).join('')}</optgroup>` : ''}</select>` : '<span class="pmuted">고를 수 있는 모델이 없어요</span>'}</label>`;
     }).join('')}<div class="btns"><button class="btn" data-x>취소</button><button class="btn pri" data-ok>저장</button></div>`, el, { alignRight: true });
     p.querySelector('[data-x]').onclick = closePop;
     p.querySelector('[data-ok]').onclick = async () => {
