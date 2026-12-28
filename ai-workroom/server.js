@@ -262,7 +262,7 @@ async function askAI(m, sys, prompt, o = {}) {
   } else if (m.kind === 'codex') {
     const t0 = Date.now() - 2000;
     const mkArgs = slim => [...spec.pre, 'exec', '--skip-git-repo-check', '-s', 'read-only', '-C', o.cwd, '--json', '--color', 'never', ...(slim ? CODEX_OFF.flatMap(f => ['--disable', f]) : []),
-      ...(o.model ? ['-m', o.model] : []), ...imgs.flatMap(f => ['-i', path.join(o.cwd, f)]), '-'];
+      ...(o.model ? ['-m', o.model] : []), ...imgs.flatMap(f => ['-i', path.resolve(o.cwd, f)]), '-'];
     const go = slim => run(spec.bin, mkArgs(slim), { cwd: o.cwd, input: sys + '\n\n' + prompt, onSpawn: o.onSpawn, onOut, timeout: 600000 });
     r = await go(codexSlim);
     // 프로그램이 바뀌어 끄는 설정을 못 알아들으면(시작도 못 함) 예전 방식으로 다시 부른다
@@ -427,15 +427,42 @@ function scoreFor(text, role, kind, isLast) {
 const lastAnswer = (room, um) => msgs(room.id).filter(x => x.role === 'ai' && !x.status && x.q !== um.id).pop();
 // 만들기: 폴더를 연결한 톡방에서 Claude만 파일을 만들 수 있다
 const makeLink = room => (room.links || []).find(x => x.type === 'folder' && x.dir && !x.error && exists(x.dir));
-const MAKE_RE = /(영상|릴스|쇼츠|mp4|파일|편집|렌더|썸네일|자막|효과음|이미지).*(만들|뽑|고쳐|수정|바꿔|넣어|빼|저장|렌더)/i, WRITE_RE = /대본|문구|제목|설명글|아이디어|주제|캡션/;
-function autoPick(room, um, members) {
+const MAKE_RE = /(영상|릴스|쇼츠|mp4|파일|편집|렌더|썸네일|자막|효과음|이미지|캐러셀|카드뉴스).*(만들|뽑|고쳐|수정|바꿔|넣어|빼|저장|렌더)/i, WRITE_RE = /대본|문구|제목|설명글|아이디어|주제|캡션/;
+function autoPick(room, um, members, named = []) {
   const ok = members.filter(m => (!status[m.id] || status[m.id].state === 'ok') && !fullWindow(m.id));
   const pool = ok.length ? ok : members;
   if (makeLink(room) && MAKE_RE.test(um.text) && !WRITE_RE.test(um.text)) { const c = pool.find(m => m.kind === 'claude'); if (c) return [c]; }
   const last = msgs(room.id).filter(x => x.role === 'ai' && !x.status && !x.conclusion && x.q !== um.id).pop();
   let best = null;
-  for (const m of pool) { const s = scoreFor(um.text, (room.roles || {})[m.id], m.kind, !!last && last.ai === m.id); if (!best || s > best.s) best = { m, s }; }
+  for (const m of pool) { const s = scoreFor(um.text, (room.roles || {})[m.id], m.kind, !!last && last.ai === m.id) + (named.includes(m) ? 1.5 : 0); if (!best || s > best.s) best = { m, s }; }
   return best ? [best.m] : [];
+}
+// @ 없이 이름만 불러도 그 AI가 답한다. "지피티 이거 해줘", "gpt한테 시켰잖아", "이거 만들어줘 지피티"처럼 부르는 말일 때만.
+// "GPT가 만든 로고 어때?"처럼 이름이 주어·목적어로만 나오면 부른 게 아니다(called 아님). 그때는 담당 점수에 조금 더해 준다(named).
+const KIND_NAMES = { claude: ['claude', '클로드', '끌로드'], codex: ['gpt', 'chatgpt', 'chat gpt', '지피티', '챗지피티', '쳇지피티', '챗gpt', '지피티야'], gemini: ['gemini', '제미나이', '재미나이', '제미니', '잼민이'] };
+const namesOf = m => [...new Set([m.name, ...(m.aliases || []), ...(KIND_NAMES[m.kind] || [])].map(a => String(a).toLowerCase()).filter(a => a.length > 1))].sort((a, b) => b.length - a.length);
+const NOT_CALL = /^(가|이|는|은|의|도|를|을|만|처럼|보다|에서|로|이가)(?=[\s,.!?~]|$)/, WITH = /^(랑|이랑|하고|와|과)(?=[\s,.!?~]|$)/;
+function nameCalls(text, members) {
+  const t = String(text).toLowerCase().replace(/https?:\/\/\S+/g, " ").replace(/[ㅋㅎㅠㅜㅡ]+/g, " ").trim();
+  const called = [], named = [], withs = [];
+  for (const m of members) {
+    let call = false, hit = false, wth = false;
+    for (const a of namesOf(m)) {
+      for (let i = t.indexOf(a); i >= 0; i = t.indexOf(a, i + 1)) {
+        const before = t[i - 1] || " ", rest = t.slice(i + a.length), r2 = rest.replace(/^(야|아|님|씨)(?=[\s,.!?~한에보더께]|$)/, "");
+        if (/[a-z0-9@.\/]/.test(before) && /[a-z]/.test(a[0])) continue; // 다른 영어 단어나 주소 속에 든 것
+        if (/^([a-z0-9]|\.[a-z])/.test(rest) && /[a-z]$/.test(a)) continue;
+        hit = true;
+        if (/^(한테|에게|보고|더러|께)/.test(r2)) call = true;                 // 지피티한테
+        else if (WITH.test(r2)) wth = true;                                     // 지피티랑 (같이 부른 다른 AI가 있으면 함께)
+        else if (!NOT_CALL.test(r2) && /^([\s,.!?~:;]|$)/.test(r2)) call = true; // 조사 없이 이름만: "지피티 이거 해줘", "해줘 지피티"
+        else if (/^(가|이)\s/.test(r2) && /(줘|봐|라|삼|셈|하자|줄래|할래|부탁)[\s.!~]*$/.test(t)) call = true; // "이건 지피티가 만들어줘"
+      }
+    }
+    if (call) called.push(m); else if (wth) withs.push(m); else if (hit) named.push(m);
+  }
+  if (called.length) called.push(...withs); else named.push(...withs);
+  return { called: members.filter(m => called.includes(m)), named };
 }
 function pickResponders(room, um, only) {
   const members = roomMembers(room);
@@ -444,11 +471,13 @@ function pickResponders(room, um, only) {
   if (/@(전체|모두)/.test(low)) return members;
   const ment = members.filter(m => [m.name, m.id, ...(m.aliases || [])].some(a => low.includes('@' + String(a).toLowerCase())));
   if (ment.length) return ment;
+  const nc = nameCalls(um.text, members);
+  if (nc.called.length) return nc.called;
   if (um.replyTo) {
     const t = msgs(room.id).find(x => x.id === um.replyTo);
     if (t && t.role === 'ai' && !t.conclusion) { const m = members.find(z => z.id === t.ai); if (m) return [m]; }
   }
-  return autoPick(room, um, members);
+  return autoPick(room, um, members, nc.named);
 }
 
 // 이 AI가 볼 수 있는 톡방 이미지. AI는 매번 새로 시작해서 자기가 만든 이미지도 기억 못 하니, 물을 때마다 다시 알려준다.
@@ -472,6 +501,15 @@ function roomImages(room, m, um, waiting = new Set()) {
   return { dir, direct, talk: !!talk, count: all.size, attach: [...recent.filter(f => extra.has(f)), ...direct], all: [...all].slice(-20) };
 }
 
+// 연결한 폴더의 작업실_안내.md에 `파일명.png`로 적힌 이미지(로고 등 이미 정해진 원본)를 찾는다. 이미지 얘기일 때 GPT에게 같이 붙여 보낸다.
+function guideImages(dir, guide) {
+  const names = [...new Set([...guide.matchAll(/`([^`]+\.(?:png|jpe?g|webp))`/gi)].map(x => x[1].replace(/\\/g, '/')))], out = [];
+  if (!names.length) return out;
+  const all = [], walk = (d, depth) => { let es; try { es = fs.readdirSync(d, { withFileTypes: true }); } catch { return; } for (const e of es) { if (e.name.startsWith('_') || e.name.startsWith('.')) continue; const p = path.join(d, e.name); if (e.isDirectory()) { if (depth < 2) walk(p, depth + 1); } else if (isImg(e.name)) all.push(p); } };
+  walk(dir, 0);
+  for (const n of names) { const hit = all.find(p => p.split(path.sep).join('/').endsWith('/' + n)); if (hit && !out.includes(hit) && fs.statSync(hit).size < 4e6) out.push(hit); if (out.length >= 4) break; }
+  return out;
+}
 function buildPrompt(room, m, um, waiting = new Set()) {
   const mem = roomMembers(room);
   const roles = room.roles || {};
@@ -508,7 +546,7 @@ function buildPrompt(room, m, um, waiting = new Set()) {
       p += `\n[바로 앞의 답${pv.conclusion ? ' (결론 정리)' : ''}] 지금 메시지가 이 답에 이어지는 말일 때만 참고해.\n${nameOf(pv)}: ${pv.text.length > 4000 ? pv.text.slice(0, 4000) + '\n(뒷부분 생략)' : pv.text}\n`;
   }
   if (um.replyTo) { const r = msgs(room.id).find(x => x.id === um.replyTo); if (r) p += `\n[답장 대상]\n${nameOf(r)}: ${r.text}\n`; }
-  const lk = (room.links || []).filter(x => x.dir && !x.error && exists(x.dir));
+  const lk = (room.links || []).filter(x => x.dir && !x.error && exists(x.dir)), refs = [];
   if (lk.length) {
     p += '\n[연결된 자료] 질문에 필요할 때만 아래 폴더의 파일을 열어서 읽어. 읽기만 하고 고치지 마.\n';
     for (const x of lk) {
@@ -516,7 +554,7 @@ function buildPrompt(room, m, um, waiting = new Set()) {
       p += `- ${({ folder: '폴더', github: 'GitHub', notion: 'Notion' })[x.type]} "${x.label}": ${x.dir}\n  파일: ${tree.join(', ') || '(비어 있음)'}${tree.length >= 60 ? ' …' : ''}\n`;
       // 폴더에 작업실_안내.md가 있으면 내용을 바로 보여준다 (파일이 많으면 목록에서 빠질 수 있어서)
       const gf = path.join(x.dir, '작업실_안내.md');
-      if (exists(gf)) { const g = fs.readFileSync(gf, 'utf8'); p += `  [작업실_안내.md: 이 작업의 배경과 정해진 것. 이대로 따라]\n${g.slice(0, 5000)}${g.length > 5000 ? '\n(뒷부분은 파일을 열어서 봐)' : ''}\n`; }
+      if (exists(gf)) { const g = fs.readFileSync(gf, 'utf8'); if (x.type === 'folder') refs.push(...guideImages(x.dir, g)); p += `  [작업실_안내.md: 이 작업의 배경과 정해진 것. 이대로 따라]\n${g.slice(0, 5000)}${g.length > 5000 ? '\n(뒷부분은 파일을 열어서 봐)' : ''}\n`; }
     }
   }
   const im = roomImages(room, m, um, waiting);
@@ -529,13 +567,19 @@ function buildPrompt(room, m, um, waiting = new Set()) {
     }
     p += '이전 이미지를 고치거나 합치거나 참고하라는 말이면 대화를 보고 어느 이미지인지 찾아서 그 원본을 기준으로 해. 첨부되지 않은 이미지는 위 폴더에서 파일을 열어서 봐. 원본이 안 보인다거나 다시 올려 달라고 하기 전에 먼저 여기서 찾아.\n';
   }
+  const useRefs = im.talk || IMG_TALK.test(um.text) || /캐러셀|카드뉴스|표지|포스터|배너/.test(um.text) ? refs.slice(0, 4) : [];
+  if (useRefs.length) {
+    const base = m.kind === 'codex' ? im.attach.length : 0;
+    p += '\n[이미 정해진 원본 이미지] 연결한 폴더에 있는 실제 파일이야. 없다고 하거나 임의로 새로 만들지 마.\n' + useRefs.map((f, i) => `- ${f}${m.kind === 'codex' ? `, 첨부 ${base + i + 1}번` : ''}`).join('\n') + '\n'
+      + (m.kind === 'codex' ? '이미지를 만들 때 로고는 첨부한 원본과 똑같은 모양·글자로 넣어. 그래도 이미지 생성은 원본 파일이나 실제 사진을 그대로 얹지는 못하니까, 네가 만든 건 구도를 보는 시안이라고 한 줄로만 말하고, 실제 로고와 실제 사진이 정확히 들어간 최종본은 "Claude한테 만들어달라고 해"라고 알려줘.\n' : '필요하면 이 파일을 열어서 봐.\n');
+  }
   p += `\n[지금 메시지]\n나: ${um.text}`;
   for (const f of (um.files || []).filter(f => !isImg(f))) {
     const fp = path.join(filesDir(room.id), f);
     if (isText(f) && exists(fp) && fs.statSync(fp).size < 30000) p += `\n\n[첨부 파일: ${f}]\n` + fs.readFileSync(fp, 'utf8');
     else p += `\n(첨부 파일: ${f})`;
   }
-  return { sys, prompt: p, images: m.kind === 'codex' ? im.attach : im.direct, hasImages: im.all.length > 0 };
+  return { sys, prompt: p, images: m.kind === 'codex' ? [...im.attach, ...useRefs] : im.direct, hasImages: im.all.length > 0 || useRefs.length > 0 };
 }
 
 function postProcess(room, m, msg) {
