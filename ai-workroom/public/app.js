@@ -181,6 +181,7 @@ const fmtNum = n => n >= 1000 ? (n / 1000).toFixed(n >= 10000 ? 0 : 1) + 'k' : S
 // ---------- 사이드바 (아이콘 줄에서 고른 메뉴만 보여줌) ----------
 const VIEWS = { talk: ['chat', '톡방'], board: ['notes', '프로젝트 보드'], drawer: ['drawer', '서랍'], link: ['plug', '연결'], cal: ['calendar', '게시물 캘린더'] };
 const SLOGO = n => `<img class="slogo" src="https://cdn.jsdelivr.net/npm/simple-icons@latest/icons/${n}.svg" alt="">`;
+const scIcon = u => { const h = String(u).split('/')[2] || ''; const n = [['notion', /(^|\.)notion\.(so|site|com)$/], ['instagram', /(^|\.)instagram\.com$/], ['youtube', /(^|\.)(youtube\.com|youtu\.be)$/]].find(([, re]) => re.test(h)); return n ? SLOGO(n[0]) : ic('link', 16); };
 const LINK_IC = { folder: ic('folder', 16), github: SLOGO('github'), notion: SLOGO('notion') };
 // 채팅·서랍에서 바로 보는 사진과 영상. 영상은 누르면 크게 재생한다(채팅이 새로 그려져도 안 끊기게).
 const isVideoFile = f => /\.(mp4|mov|webm)$/i.test(f);
@@ -221,8 +222,8 @@ function renderSide() {
       : '<div class="lab">서랍</div><div class="item dim">톡방을 먼저 골라 주세요</div>';
   } else if (S.view === 'link') {
     const acct = (svc, n) => { const st = (S.conns || {})[svc] || {}; return `<div class="item" data-act="connAcct" data-id="${svc}">${SLOGO(svc)}${n}<span class="r">${st.on ? '키 있음' : (svc === 'github' ? '키 없음' : '키 필요')}</span></div>`; };
-    h = `<div class="lab">노션 바로가기</div>` + (c.shortcuts || []).map(x => `<div class="item" data-act="openShortcut" data-id="${x.id}" title="새 창으로 열기">${SLOGO('notion')}<span class="nm">${esc(x.name)}</span><span class="r"><button class="ibtn" data-act="editShortcut" data-id="${x.id}" aria-label="${esc(x.name)} 고치기" style="width:24px;height:24px">${ic('pencil', 13)}</button></span></div>`).join('')
-      + `<div class="item dim" data-act="editShortcut">${ic('plus', 16)}노션 페이지 추가</div>`
+    h = `<div class="lab">바로가기</div>` + (c.shortcuts || []).map(x => `<div class="item" data-act="openShortcut" data-id="${x.id}" title="새 창으로 열기">${scIcon(x.url)}<span class="nm">${esc(x.name)}</span><span class="r"><button class="ibtn" data-act="editShortcut" data-id="${x.id}" aria-label="${esc(x.name)} 고치기" style="width:24px;height:24px">${ic('pencil', 13)}</button></span></div>`).join('')
+      + `<div class="item dim" data-act="editShortcut">${ic('plus', 16)}바로가기 추가</div>`
       + `<div class="lab">AI가 읽는 계정</div>` + acct('github', 'GitHub') + acct('notion', 'Notion');
     if (r) {
       h += `<div class="lab">이 톡방에 연결한 자료</div>` + (r.links || []).map(x => `<div class="item" data-act="linkMenu" data-id="${x.id}">${LINK_IC[x.type]}<span class="nm">${esc(x.label || x.value)}</span><span class="r">${x.error ? `<span class="err">${ic('x', 14)}</span>` : ''}</span></div>`).join('')
@@ -627,7 +628,7 @@ const actions = {
   openShortcut(el, id) { const x = (S.config.shortcuts || []).find(y => y.id === id); if (x) window.open(x.url, '_blank', 'noopener'); },
   editShortcut(el, id) {
     const x = (S.config.shortcuts || []).find(y => y.id === id) || { name: '', url: '' };
-    const p = pop(`<h3>${SLOGO('notion')}노션 바로가기</h3><label>이름</label><input type="text" data-n value="${esc(x.name)}" placeholder="콘텐츠 계획"><label>페이지 주소</label><input type="text" data-u value="${esc(x.url)}" placeholder="https://www.notion.so/..."><div class="btns">${x.id ? '<button class="btn dan" data-del>지우기</button>' : ''}<button class="btn" data-x>취소</button><button class="btn pri" data-ok>저장</button></div>`, el);
+    const p = pop(`<h3>바로가기</h3><label>이름</label><input type="text" data-n value="${esc(x.name)}" placeholder="콘텐츠 계획"><label>주소</label><input type="text" data-u value="${esc(x.url)}" placeholder="https://..."><div class="btns">${x.id ? '<button class="btn dan" data-del>지우기</button>' : ''}<button class="btn" data-x>취소</button><button class="btn pri" data-ok>저장</button></div>`, el);
     p.querySelector('[data-n]').focus();
     p.querySelector('[data-x]').onclick = closePop;
     const dl = p.querySelector('[data-del]'); if (dl) dl.onclick = async () => { closePop(); try { await api(`/api/shortcuts/${x.id}`, { method: 'DELETE' }); } catch (e) { toast(e.message); } };

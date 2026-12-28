@@ -910,13 +910,13 @@ async function api(req, res, u) {
     const out = {}; await Promise.all(config.members.map(async m => { out[m.id] = await modelList(m).catch(() => []); }));
     return send(res, 200, out);
   }
-  // 노션 바로가기: 내가 눌러서 여는 주소 목록. AI에게는 전달하지 않는다.
+  // 바로가기(노션·인스타·유튜브 등): 내가 눌러서 여는 주소 목록. AI에게는 전달하지 않는다.
   if (seg[0] === 'shortcuts') {
     config.shortcuts = config.shortcuts || [];
     if (M === 'POST') {
       const b = await readJSONBody(req);
       let url; try { url = new URL(String(b.url || '').trim()); } catch { }
-      if (!url || url.protocol !== 'https:' || !/(^|\.)notion\.(so|site|com)$/.test(url.hostname)) return send(res, 400, { error: '노션 페이지 주소를 넣어 주세요 (https://www.notion.so/...)' });
+      if (!url || url.protocol !== 'https:') return send(res, 400, { error: 'https://로 시작하는 주소를 넣어 주세요' });
       const name = String(b.name || '').trim().slice(0, 40); if (!name) return send(res, 400, { error: '이름을 적어 주세요' });
       const old = config.shortcuts.find(x => x.id === b.id);
       if (old) Object.assign(old, { name, url: url.href }); else config.shortcuts.push({ id: uid(), name, url: url.href });
