@@ -347,12 +347,12 @@ function renderMsgs(keepScroll) {
     if (x.id === concId) more += `<button class="btn roles-ok" data-act="conclude" data-q="${x.q}">${ic('notes', 15)} 결론 정리</button>`;
     // 바로 위 글에 단 답글이면 누구한테 단 건지 뻔하니까 인용을 뺀다
     const quote = x.replyTo && x.replyTo !== prev && x.replyTo !== root.get(x.id);
-    return `<div class="cm${me ? ' mine' : ''}${sub ? ' sub' : ''}" data-mid="${x.id}">${mm ? avatar(mm, sub ? 26 : 36) : ''}<div class="cb"><div class="who"><b>${esc(mm ? mm.name : x.ai)}</b>${roleName ? `<span>${roleName}</span>` : ''}</div>${bubbleHTML(x, quote)}<div class="ft"><span>${meta.join(' · ')}</span><button data-act="reply" data-id="${x.id}">답글 달기</button>${x.tokens ? `<span class="tk">약 ${fmtNum(x.tokens)} 토큰</span>` : ''}</div>${more}</div>${acts}</div>`;
+    return `<div class="cm${me ? ' mine' : ''}${sub ? (me ? ' sub' : ' sub sub2') : ''}" data-mid="${x.id}">${mm ? avatar(mm, sub ? 26 : 36) : ''}<div class="cb"><div class="who"><b>${esc(mm ? mm.name : x.ai)}</b>${roleName ? `<span>${roleName}</span>` : ''}</div>${bubbleHTML(x, quote)}<div class="ft"><span>${meta.join(' · ')}</span><button data-act="reply" data-id="${x.id}">답글 달기</button>${x.tokens ? `<span class="tk">약 ${fmtNum(x.tokens)} 토큰</span>` : ''}</div>${more}</div>${acts}</div>`;
   };
   const rows = [], add = (key, html) => rows.push({ key, html });
   const put = (x, sub, prev) => add(x.id, cell(x, sub, prev));
   const t = S.typing[r.id], tm = t && member(t.ai), tRoot = t && t.q && root.has(t.q) && root.get(t.q) !== t.q ? root.get(t.q) : '';
-  const typing = sub => add('typing', `<div class="cm${sub ? ' sub' : ''}">${avatar(tm, sub ? 26 : 36)}<div class="cb"><div class="who"><b>${esc(tm ? tm.name : '')}</b>${t.label ? `<span>${esc(t.label)}</span>` : ''}</div><div class="line"><span class="typing"><i></i><i></i><i></i></span><button class="stop tip" data-act="stop" data-tip="멈추기" aria-label="멈추기">${ic('stop', 16)}</button></div></div></div>`);
+  const typing = sub => add('typing', `<div class="cm${sub ? ' sub sub2' : ''}">${avatar(tm, sub ? 26 : 36)}<div class="cb"><div class="who"><b>${esc(tm ? tm.name : '')}</b>${t.label ? `<span>${esc(t.label)}</span>` : ''}</div><div class="line"><span class="typing"><i></i><i></i><i></i></span><button class="stop tip" data-act="stop" data-tip="멈추기" aria-label="멈추기">${ic('stop', 16)}</button></div></div></div>`);
   let prev = '';
   for (const m of L) {
     if (m.role === 'system') { add(m.id, `<div class="divider">${esc(m.text)}</div>`); continue; }
