@@ -210,6 +210,21 @@ function codexImages(out, dir) {
     return name;
   });
 }
+// 오늘 GPT(Codex)가 이 PC에서 만든 이미지 수. 작업실 밖(Codex 앱 등)에서 만든 것도 같은 폴더에 생겨서 같이 센다.
+function gptImages() {
+  const root = path.join(os.homedir(), '.codex', 'generated_images'), by = {}, t = day();
+  try {
+    for (const d of fs.readdirSync(root)) {
+      let fl; try { fl = fs.readdirSync(path.join(root, d)); } catch { continue; }
+      for (const f of fl) if (/\.(png|jpe?g|webp)$/i.test(f)) { const k = day(new Date(fs.statSync(path.join(root, d, f)).mtimeMs)); by[k] = (by[k] || 0) + 1; }
+    }
+  } catch { }
+  const top = Object.entries(by).filter(([k]) => k !== t).sort((a, b) => b[1] - a[1])[0];
+  return { today: by[t] || 0, top: top ? { day: top[0], n: top[1] } : null };
+}
+// GPT 프로그램은 부를 때마다 자기 도구 설명을 같이 보낸다. 작업실에서 안 쓰는 기능을 끄면 한 번에 약 2,300토큰이 준다.
+const CODEX_OFF = ['plugins', 'apps', 'browser_use', 'browser_use_external', 'computer_use', 'goals', 'pets', 'pets_creation', 'tool_suggest', 'remote_plugin', 'in_app_browser', 'sleep_tool'];
+let codexSlim = true;
 async function askAI(m, sys, prompt, o = {}) {
   let seen = false;
   const onOut = o.onOut || o.onSearch && (out => { if (!seen && SEARCH_RE.test(out)) { seen = true; o.onSearch(); } });
@@ -245,9 +260,12 @@ async function askAI(m, sys, prompt, o = {}) {
     } else error = (r.err || r.out || '응답이 없어요').trim();
   } else if (m.kind === 'codex') {
     const t0 = Date.now() - 2000;
-    const args = [...spec.pre, 'exec', '--skip-git-repo-check', '-s', 'read-only', '-C', o.cwd, '--json', '--color', 'never',
+    const mkArgs = slim => [...spec.pre, 'exec', '--skip-git-repo-check', '-s', 'read-only', '-C', o.cwd, '--json', '--color', 'never', ...(slim ? CODEX_OFF.flatMap(f => ['--disable', f]) : []),
       ...(o.model ? ['-m', o.model] : []), ...imgs.flatMap(f => ['-i', path.join(o.cwd, f)]), '-'];
-    r = await run(spec.bin, args, { cwd: o.cwd, input: sys + '\n\n' + prompt, onSpawn: o.onSpawn, onOut, timeout: 600000 }); // 이미지를 만들면 오래 걸린다
+    const go = slim => run(spec.bin, mkArgs(slim), { cwd: o.cwd, input: sys + '\n\n' + prompt, onSpawn: o.onSpawn, onOut, timeout: 600000 });
+    r = await go(codexSlim);
+    // 프로그램이 바뀌어 끄는 설정을 못 알아들으면(시작도 못 함) 예전 방식으로 다시 부른다
+    if (codexSlim && !r.killed && !r.out.includes('"thread.started"')) { codexSlim = false; r = await go(false); } // 이미지를 만들면 오래 걸린다
     for (const line of r.out.split(/\r?\n/)) {
       let e; try { e = JSON.parse(line); } catch { continue; }
       if (e.type === 'item.completed' && e.item && e.item.type === 'agent_message') text = e.item.text || text;
@@ -256,6 +274,7 @@ async function askAI(m, sys, prompt, o = {}) {
     }
     if (o.makeImages) try { files = codexImages(r.out, o.cwd); } catch (e) { text += '\n(만든 이미지를 가져오지 못했어요: ' + e.message + ')'; }
     if (files.length && !text) { text = '이미지를 만들었어요.'; error = ''; }
+    if (files.length) broadcast({ type: 'images', images: gptImages() });
     if (!text && !error) error = (r.err || '응답이 없어요').trim().slice(-600);
     setLimits(m.id, codexWindows(t0));
   } else if (m.kind === 'gemini') {
@@ -873,7 +892,7 @@ async function api(req, res, u) {
     return;
   }
   if (seg[0] === 'state' && M === 'GET')
-    return send(res, 200, { config, rooms: rooms.filter(r => !r.deleted), status, usage: usage[day()] || {}, making: makeView(), busy: [...busy.keys()], home: os.homedir(), conns: connView(), limits, posts });
+    return send(res, 200, { config, rooms: rooms.filter(r => !r.deleted), status, usage: usage[day()] || {}, making: makeView(), busy: [...busy.keys()], home: os.homedir(), conns: connView(), limits, posts, images: gptImages() });
   if (seg[0] === 'config' && M === 'POST') {
     const b = await readJSONBody(req);
     if (typeof b.workroomName === 'string' && b.workroomName.trim()) config.workroomName = b.workroomName.trim().slice(0, 40);

@@ -236,7 +236,7 @@ function renderUsage() {
   let top = { used: 0, color: '#D85A30', who: '' };
   for (const m of S.config.members) for (const w of liveWins(m.id)) if (w.used >= top.used) top = { used: w.used, color: m.color, who: `${m.name} ${w.name}` };
   const C = 2 * Math.PI * 7, len = C * top.used / 100, col = limColor(top.used, top.color);
-  $('#usage').innerHTML = `<svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="7" fill="none" stroke="var(--line)" stroke-width="2.5"/><circle cx="9" cy="9" r="7" fill="none" stroke="${esc(col)}" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="${len.toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 9 9)" ${top.used ? '' : 'opacity="0"'}/></svg><b>사용 한도</b><span class="pct" title="${esc(top.who)}" style="${top.used >= 90 ? 'color:#E24B4A' : ''}">${top.used}%</span>`;
+  $('#usage').innerHTML = `<svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="7" fill="none" stroke="var(--line)" stroke-width="2.5"/><circle cx="9" cy="9" r="7" fill="none" stroke="${esc(col)}" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="${len.toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 9 9)" ${top.used ? '' : 'opacity="0"'}/></svg><b>사용 한도</b><span class="imgn" title="오늘 GPT가 만든 이미지">${ic('photo', 14)}${(S.images || {}).today || 0}장</span><span class="pct" title="${esc(top.who)}" style="${top.used >= 90 ? 'color:#E24B4A' : ''}">${top.used}%</span>`;
 }
 // ---------- 채팅 ----------
 function renderHeader() {
@@ -620,13 +620,15 @@ const actions = {
     p.querySelector('[data-a=rn]').onclick = () => actions.renameWr(el);
     p.querySelector('[data-a=noti]').onclick = async () => { closePop(); toast('연결 확인 중…'); S.status = await api('/api/status', { body: {} }); renderSide(); };
   },
-  usagePop(el) {
+  async usagePop(el) {
+    try { S.images = (await api('/api/state')).images || S.images; renderUsage(); } catch { } // 작업실 밖에서 만든 것도 반영
+    const im = S.images || { today: 0 }, md = d => `${+d.slice(5, 7)}월 ${+d.slice(8)}일`;
     const rows = S.config.members.map(m => {
       const ws = liveWins(m.id), lim = (S.limits || {})[m.id];
       const u = S.usage[m.id] || { tokens: 0, calls: 0 };
       const bars = ws.length ? ws.map(w => `<div class="ubar"><div class="t"><span>${esc(w.name)} <span style="color:var(--muted)">· ${whenReset(w.resetsAt)}</span></span><span style="${w.used >= 90 ? 'color:#E24B4A' : ''}">${w.used}% 사용</span></div><div class="track"><div class="fill" style="width:${w.used}%;background:${esc(limColor(w.used, m.color))}"></div></div></div>`).join('')
         : '<div class="ubar" style="font-size:12px;color:var(--muted)">아직 정보 없음 (한 번 부르면 나와요)</div>';
-      return `<div style="margin:10px 0 2px;display:flex;align-items:center;gap:8px">${avatar(m, 20)}<b style="font-size:13px">${esc(m.name)}</b><span style="margin-left:auto;font-size:11px;color:var(--muted)">${lim ? hhmm(lim.at) + ' 기준' : ''}</span></div>${bars}<div style="font-size:11px;color:var(--muted);margin:-3px 0 4px">작업실에서 오늘 ${u.tokens.toLocaleString()} 토큰 · ${u.calls}회</div>`;
+      return `<div style="margin:10px 0 2px;display:flex;align-items:center;gap:8px">${avatar(m, 20)}<b style="font-size:13px">${esc(m.name)}</b><span style="margin-left:auto;font-size:11px;color:var(--muted)">${lim ? hhmm(lim.at) + ' 기준' : ''}</span></div>${bars}<div style="font-size:11px;color:var(--muted);margin:-3px 0 4px">작업실에서 오늘 ${u.tokens.toLocaleString()} 토큰 · ${u.calls}회</div>${m.kind === 'codex' ? `<div class="imgrow">${ic('photo', 15)}<span>오늘 만든 이미지 <b>${im.today}장</b></span><span>${im.top ? `하루 최다 ${im.top.n}장 (${md(im.top.day)})` : ''}</span></div><div style="font-size:11px;color:var(--muted);margin:2px 0 4px">이미지 한도는 몇 장인지 알려주지 않아서 장수만 세요. 이 PC에서 GPT 프로그램으로 만든 것 전부예요.</div>` : ''}`;
     }).join('');
     const p = pop(`<h3>${ic('chart', 17)}사용 한도</h3><p>데스크앱 등 다른 곳에서 쓴 양까지 합친 실제 한도예요. AI를 부를 때마다 새로 받아와요.</p>${rows}<div class="btns"><button class="btn pri" data-x>닫기</button></div>`, el);
     p.style.maxWidth = '380px'; p.style.width = '340px';
@@ -845,7 +847,7 @@ document.addEventListener('keydown', e => {
 // ---------- 실시간 ----------
 async function refreshState() {
   const s = await api('/api/state');
-  S.config = s.config; S.rooms = s.rooms; S.status = s.status; S.usage = s.usage; S.busy = new Set(s.busy); S.making = s.making || {}; S.home = s.home || ''; S.conns = s.conns || {}; S.limits = s.limits || {}; S.posts = s.posts || [];
+  S.config = s.config; S.rooms = s.rooms; S.status = s.status; S.usage = s.usage; S.busy = new Set(s.busy); S.making = s.making || {}; S.home = s.home || ''; S.conns = s.conns || {}; S.images = s.images || { today: 0 }; S.limits = s.limits || {}; S.posts = s.posts || [];
   renderSide(); renderHeader(); renderCal();
 }
 function notify(roomId, m) {
@@ -874,6 +876,7 @@ function connect() {
     else if (d.type === 'status') { S.status = d.status; renderSide(); }
     else if (d.type === 'usage') { S.usage = d.usage; renderUsage(); }
     else if (d.type === 'posts') { S.posts = d.posts; renderCal(); if (S.view === 'cal') renderSide(); }
+    else if (d.type === 'images') { S.images = d.images; renderUsage(); }
     else if (d.type === 'limits') { S.limits = d.limits; renderSide(); }
     else if (d.type === 'board') { if (d.from !== 'memo') refreshBoardMemo(d.roomId); }
     else if (d.type === 'config' || d.type === 'rooms') { await refreshState(); renderMsgs(true); }

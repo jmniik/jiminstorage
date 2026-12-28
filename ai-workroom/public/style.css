@@ -96,6 +96,8 @@ input,textarea,select{font:inherit;color:inherit}
 .me .who b{display:block;font-weight:500;overflow:hidden;text-overflow:ellipsis}
 .me .who span{font-size:12px;color:var(--muted)}
 .me .more{margin-left:auto;color:var(--muted)}
+.imgn{display:inline-flex;align-items:center;gap:3px;margin-left:auto;font-size:12px;color:var(--sub)}.imgn+.pct{margin-left:8px}
+.imgrow{display:flex;align-items:center;gap:6px;font-size:12px;background:var(--hover);border-radius:8px;padding:6px 9px;margin:4px 0 0}.imgrow span:last-child{margin-left:auto;color:var(--muted)}
 .ubar{margin:0 0 9px}
 .ubar .t{display:flex;justify-content:space-between;font-size:12px;margin-bottom:3px;white-space:nowrap}
 .ubar .t span:last-child{color:var(--sub)}
