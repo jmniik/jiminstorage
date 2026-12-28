@@ -731,13 +731,13 @@ async function answer(room, um, only, st) {
       if (fw) {
         const d = new Date(fw.resetsAt);
         const msg = { id: uid(), ts: Date.now(), role: 'ai', ai: m.id, status: 'error', text: `${fw.name} 사용 한도를 다 써서 지금은 답할 수 없어요. ${d.getMonth() + 1}월 ${d.getDate()}일 ${d.getHours()}시 ${String(d.getMinutes()).padStart(2, '0')}분에 풀려요.` };
-        list.push(msg); saveMsgs(room.id); broadcast({ type: 'message', roomId: room.id, msg });
+        msg.q = um.id; list.push(msg); saveMsgs(room.id); broadcast({ type: 'message', roomId: room.id, msg });
         continue;
       }
-      broadcast({ type: 'typing', roomId: room.id, ai: m.id, on: true });
+      broadcast({ type: 'typing', roomId: room.id, ai: m.id, q: um.id, on: true });
       const { sys, prompt, images, hasImages } = buildPrompt(room, m, um, new Set(st.queue.filter(q => q.um && !q.more).map(q => q.um.id)));
       const pick = (room.models || {})[m.id]; // 이 톡방에서 고른 모델 (없으면 각 프로그램의 기본 모델)
-      const res = await askAI(m, sys, prompt, { model: pick && pick.id, cwd: filesDir(room.id), images, hasImages, makeImages: true, readDirs, search: true, onSearch: () => broadcast({ type: 'typing', roomId: room.id, ai: m.id, on: true, label: '인터넷 검색 중' }), onSpawn: p => { st.proc = p; if (st.stop) killTree(p); } });
+      const res = await askAI(m, sys, prompt, { model: pick && pick.id, cwd: filesDir(room.id), images, hasImages, makeImages: true, readDirs, search: true, onSearch: () => broadcast({ type: 'typing', roomId: room.id, ai: m.id, q: um.id, on: true, label: '인터넷 검색 중' }), onSpawn: p => { st.proc = p; if (st.stop) killTree(p); } });
       broadcast({ type: 'typing', roomId: room.id, ai: m.id, on: false });
       const msg = { id: uid(), ts: Date.now(), role: 'ai', ai: m.id, q: um.id, text: res.text, ...(res.files && res.files.length ? { files: res.files } : {}), ...(res.searches ? { searches: res.searches } : {}), ...(pick ? { model: pick.name } : {}), ...quote() };
       if (res.stopped || st.stop) { msg.status = 'stopped'; msg.text = res.text || '(멈춤)'; }

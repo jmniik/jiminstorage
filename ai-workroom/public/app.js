@@ -43,7 +43,7 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const S = {
   config: null, rooms: [], status: {}, usage: {}, busy: new Set(), home: '',
-  cur: localStorage.getItem('cur'), msgs: [], typing: {}, unread: {},
+  cur: localStorage.getItem('cur'), msgs: [], openTh: new Set(), typing: {}, unread: {},
   reply: null, files: [], drawerTab: 'img',
   memos: JSON.parse(localStorage.getItem('memos') || '[]'),
   secs: JSON.parse(localStorage.getItem('secs') || '{}'),
@@ -76,31 +76,6 @@ function avatar(m, size = 32) {
   return `<div class="av" style="width:${size}px;height:${size}px;background:${esc(m.color)};font-size:${Math.round(size * .4)}px">${inner}</div>`;
 }
 
-// ---------- 말풍선 모양 (사진에서 뽑은 색) ----------
-const COL = { o: ['#FAFAFA', '#FAFAFA', '#ECECEC', '#E6E6E6', '#E6E6E6', '#828384'], m: ['#EEF9E0', '#EEF9E0', '#D1EEAA', '#C4E992', '#C4E992', '#77926D'] };
-let gid = 0;
-// 말풍선 크기가 바뀌면(줄바꿈, 글꼴 로딩, 사이드바 열고 닫기 등) 모양을 다시 그린다
-const bubRO = new ResizeObserver(es => es.forEach(e => { const b = e.target; const w = b.offsetWidth, h = b.offsetHeight; if (b._w !== w || b._h !== h) shape(b); }));
-function shape(el) {
-  if (!el._ro) { el._ro = 1; bubRO.observe(el); }
-  el._w = el.offsetWidth; el._h = el.offsetHeight;
-  const old = el.querySelector(':scope>svg.shape'); if (old) old.remove();
-  const w = el.offsetWidth, h = el.offsetHeight; if (!w || !h) return;
-  const k = el.dataset.k, tail = el.dataset.tail === '1', r = Math.min(h / 2, 18);
-  const d = tail
-    ? `M${r} 0H${w - r}A${r} ${r} 0 0 1 ${w} ${r}V${h - r}A${r} ${r} 0 0 1 ${w - r} ${h}H13C9 ${h} 5 ${h + 2} -2 ${h + 6}C.5 ${h + 2} 0 ${h - 3} 0 ${Math.max(r, h - 8)}V${r}A${r} ${r} 0 0 1 ${r} 0Z`
-    : `M${r} 0H${w - r}A${r} ${r} 0 0 1 ${w} ${r}V${h - r}A${r} ${r} 0 0 1 ${w - r} ${h}H${r}A${r} ${r} 0 0 1 0 ${h - r}V${r}A${r} ${r} 0 0 1 ${r} 0Z`;
-  const c = COL[k] || COL.o;
-  const offs = [0, 5, 15, 26].map(px => Math.min(1, px / h)).concat(1);
-  const id = 'g' + (++gid);
-  const stops = offs.map((o, i) => `<stop offset="${o}" stop-color="${c[i]}"/>`).join('');
-  const flip = k === 'm' ? ` transform="translate(${w} 0) scale(-1 1)"` : '';
-  el.insertAdjacentHTML('afterbegin', `<svg class="shape" width="${w}" height="${h}" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="${h}" gradientUnits="userSpaceOnUse">${stops}</linearGradient></defs><path${flip} d="${d}" fill="url(#${id})" stroke="${c[5]}" stroke-width="1"/></svg>`);
-}
-const shapeAll = root => root.querySelectorAll('.bub').forEach(shape);
-if (document.fonts) document.fonts.ready.then(() => shapeAll(document));
-let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => shapeAll(document), 120); });
-
 // ---------- HTML 미리보기 (오른쪽 패널) ----------
 const PVCODE = [];
 let PV = null; // { title, url } 또는 { title, code }
@@ -109,9 +84,8 @@ function openPreview(o) {
   const f = $('#pvFrame');
   if (o.code != null) { f.removeAttribute('src'); f.srcdoc = o.code; } else { f.removeAttribute('srcdoc'); f.src = o.url; }
   $('#app').classList.add('pv'); $('#drawer').classList.remove('show'); closePop();
-  setTimeout(() => shapeAll(document), 60);
 }
-function closePreview() { PV = null; $('#app').classList.remove('pv'); const f = $('#pvFrame'); f.removeAttribute('srcdoc'); f.src = 'about:blank'; setTimeout(() => shapeAll(document), 60); }
+function closePreview() { PV = null; $('#app').classList.remove('pv'); const f = $('#pvFrame'); f.removeAttribute('srcdoc'); f.src = 'about:blank'; }
 const isHtmlFile = f => /\.html?$/i.test(f);
 
 // ---------- @부르기 ----------
@@ -275,10 +249,10 @@ function renderHeader() {
   mb.classList.toggle('on', !!picked); mb.dataset.tip = picked ? '모델: ' + r.members.filter(id => (r.models || {})[id]).map(id => r.models[id].name).join(', ') : '모델 고르기';
   $('#tools').style.visibility = r ? 'visible' : 'hidden';
 }
-function bubbleHTML(m, k, tail) {
+function bubbleHTML(m, quote) {
   const r = room();
   let inner = '';
-  if (m.replyTo) {
+  if (quote && m.replyTo) {
     const q = S.msgs.find(x => x.id === m.replyTo);
     if (q) inner += `<div class="quote">${esc(q.role === 'user' ? '나' : (member(q.ai) || {}).name)}: ${esc(q.text.slice(0, 60))}</div>`;
   }
@@ -296,7 +270,7 @@ function bubbleHTML(m, k, tail) {
     }).join('') + '</div>';
   }
   const err = m.status && m.status !== 'cmd' ? ' err' : '';
-  return `<span class="bub${err}" data-k="${k}" data-tail="${tail ? 1 : 0}">${inner}</span>`;
+  return `<div class="bub${err}">${inner}</div>`;
 }
 // 만들기 카드: 시작 버튼 → 진행 상황 → 끝
 const mmss = s => s >= 60 ? `${Math.floor(s / 60)}분 ${s % 60}초` : `${s}초`;
@@ -312,78 +286,123 @@ function madeInfo(x) {
 }
 function mkTick() { document.querySelectorAll('[data-mkat]').forEach(e => { if (+e.dataset.mkat) e.textContent = mmss(Math.max(0, Math.round((Date.now() - e.dataset.mkat) / 1000))); }); }
 setInterval(mkTick, 1000);
+// 답글은 인스타 댓글처럼 원래 글 아래에 모은다. 답글에 단 답글도 같은 묶음에 시간순으로 들어간다.
+const SHOW_SUB = 3; // 답글이 많으면 최근 것만 보여주고 나머지는 접는다
+function threadRoots(L) {
+  const by = new Map(L.map(x => [x.id, x])), root = new Map();
+  for (const x of L) {
+    const um = x.role === 'ai' ? by.get(x.q) : null;
+    const p = x.role === 'user' ? by.get(x.replyTo) : um && um.replyTo && by.has(um.replyTo) ? um : null;
+    root.set(x.id, p && root.has(p.id) ? root.get(p.id) : x.id);
+  }
+  return root;
+}
+const whenLabel = ts => { const d = new Date(ts); return (d.toDateString() === new Date().toDateString() ? '' : `${d.getMonth() + 1}월 ${d.getDate()}일 `) + hhmm(ts); };
+const composer = () => $('.composer');
+// 답글 칸으로 옮겼던 입력창을 맨 아래로 되돌린다
+function dockComposer() {
+  const c = composer(); if (!c.classList.contains('inline')) return;
+  const f = document.activeElement === ta();
+  c.classList.remove('inline'); $('#msgs').after(c); if (f) ta().focus({ preventScroll: true });
+}
 function renderMsgs(keepScroll) {
   const box = $('#msgs');
   const r = room();
   const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+  const L = S.msgs;
+  if (S.reply && !L.some(x => x.id === S.reply.id)) { S.reply = null; updateReply(); }
+  $('#newPost').classList.toggle('show', !!S.reply);
+  if (!S.reply) dockComposer();
   if (!r) { box.innerHTML = `<div class="empty">왼쪽에서 톡방을 고르거나<br><button class="btn" data-act="newRoom" style="margin-top:10px">새 톡방 만들기</button></div>`; return; }
-  if (!S.msgs.length && !S.typing[r.id]) {
+  if (!L.length && !S.typing[r.id]) {
     box.innerHTML = `<div class="empty">아직 대화가 없어요.<br>프로젝트 보드에 목표를 적고 "역할 정하기"를 눌러 보거나,<br>바로 메시지를 보내 보세요.</div>`;
     return;
   }
-  let html = '', i = 0;
-  const L = S.msgs;
   // 결론 정리 버튼: AI 둘 이상이 답한 가장 최근 질문의 마지막 답 아래에만
   const lastA = L.filter(x => x.role === 'ai' && x.q && !x.status && !x.conclusion).pop(), round = lastA ? L.filter(x => x.q === lastA.q) : [];
   const okA = round.filter(x => !x.status && !x.conclusion).length;
   const moreId = lastA && !S.busy.has(r.id) && okA === 1 && r.members.length > 1 ? lastA.id : '';
-  const concId = lastA && !S.busy.has(r.id) && round.filter(x => !x.status && !x.conclusion).length > 1 && !round.some(x => x.conclusion) ? round[round.length - 1].id : '';
-  while (i < L.length) {
-    const m = L[i];
-    if (m.role === 'system') { html += `<div class="divider">${esc(m.text)}</div>`; i++; continue; }
-    const key = m.role === 'user' ? 'me' : m.ai;
-    const g = [m];
-    while (i + g.length < L.length) {
-      const n = L[i + g.length];
-      if (n.role === 'system' || (n.role === 'user' ? 'me' : n.ai) !== key || !!n.conclusion !== !!m.conclusion || Math.floor(n.ts / 60000) !== Math.floor(m.ts / 60000)) break;
-      g.push(n);
-    }
-    i += g.length;
-    const me = key === 'me';
-    const mm = me ? null : member(m.ai);
-    const roleName = m.conclusion ? ' · 결론 정리' : !me && r.roles && r.roles[m.ai] ? ` · ${esc(r.roles[m.ai])}` : '';
-    let col = me ? '' : `<span class="who"><b>${esc(mm ? mm.name : m.ai)}</b>${roleName}</span>`;
-    g.forEach((x, j) => {
-      const last = j === g.length - 1;
-      const acts = `<span class="acts"><button data-act="reply" data-id="${x.id}" title="답장">${ic('reply', 15)}</button><button data-act="save" data-id="${x.id}" title="파일로 저장">${ic('download', 15)}</button><button data-act="copy" data-id="${x.id}" title="복사">${ic('copy', 15)}</button>${x.role === 'ai' && !x.status ? `<button data-act="toCal" data-id="${x.id}" title="캘린더에 넣기">${ic('calendar', 15)}</button>` : ''}</span>`;
-      col += `<div class="line" data-mid="${x.id}">${bubbleHTML(x, me ? 'm' : 'o', j === 0)}${last ? `<span class="tm">${hhmm(x.ts)}</span>` : ''}${acts}</div>`;
-      const meta = [];
-      if (x.board) meta.push('보드에 추가됨');
-      if (x.searches) meta.push(`인터넷 검색 ${x.searches}번`);
-      if (x.model) meta.push(esc(x.model));
-      if (x.tokens) meta.push(`약 ${fmtNum(x.tokens)} 토큰`);
-      if (x.status === 'stopped') meta.push('멈춤');
-      if (x.status === 'error') meta.push('실패');
-      if (meta.length) col += `<span class="meta">${meta.join(' · ')}</span>`;
-      if (x.roles && JSON.stringify(x.roles) !== JSON.stringify(r.roles || {})) col += `<button class="btn roles-ok" data-act="confirmRoles" data-id="${x.id}">${ic('check', 15)} 이 담당으로 확정</button>`;
-      if (x.make) col += makeCard(x);
-      if (x.made) col += madeInfo(x);
-      if (x.id === moreId && !x.make) col += `<button class="btn roles-ok" data-act="more" data-q="${x.q}">${ic('users', 15)} 다른 AI 의견도 듣기</button>`;
-      if (x.id === concId) col += `<button class="btn roles-ok" data-act="conclude" data-q="${x.q}">${ic('notes', 15)} 결론 정리</button>`;
-    });
-    html += `<div class="grp${me ? ' me' : ''}">${me ? '' : (mm ? avatar(mm, 38) : '')}<div class="col">${col}</div></div>`;
+  const concId = lastA && !S.busy.has(r.id) && okA > 1 && !round.some(x => x.conclusion) ? round[round.length - 1].id : '';
+  const root = threadRoots(L), subs = new Map();
+  for (const x of L) if (root.get(x.id) !== x.id) { const k = root.get(x.id); subs.has(k) ? subs.get(k).push(x) : subs.set(k, [x]); }
+
+  const cell = (x, sub, prev) => {
+    const me = x.role === 'user', mm = me ? { color: "#C4E992", ...(S.config.profile || { name: "나" }) } : member(x.ai);
+    const roleName = x.conclusion ? '결론 정리' : !me && r.roles && r.roles[x.ai] ? esc(r.roles[x.ai]) : '';
+    const acts = `<span class="acts"><button data-act="save" data-id="${x.id}" title="파일로 저장">${ic('download', 15)}</button><button data-act="copy" data-id="${x.id}" title="복사">${ic('copy', 15)}</button>${x.role === 'ai' && !x.status ? `<button data-act="toCal" data-id="${x.id}" title="캘린더에 넣기">${ic('calendar', 15)}</button>` : ''}</span>`;
+    const meta = [whenLabel(x.ts)];
+    if (x.board) meta.push('보드에 추가됨');
+    if (x.searches) meta.push(`인터넷 검색 ${x.searches}번`);
+    if (x.model) meta.push(esc(x.model));
+    if (x.tokens) meta.push(`약 ${fmtNum(x.tokens)} 토큰`);
+    if (x.status === 'stopped') meta.push('멈춤');
+    if (x.status === 'error') meta.push('실패');
+    let more = '';
+    if (x.roles && JSON.stringify(x.roles) !== JSON.stringify(r.roles || {})) more += `<button class="btn roles-ok" data-act="confirmRoles" data-id="${x.id}">${ic('check', 15)} 이 담당으로 확정</button>`;
+    if (x.make) more += makeCard(x);
+    if (x.made) more += madeInfo(x);
+    if (x.id === moreId && !x.make) more += `<button class="btn roles-ok" data-act="more" data-q="${x.q}">${ic('users', 15)} 다른 AI 의견도 듣기</button>`;
+    if (x.id === concId) more += `<button class="btn roles-ok" data-act="conclude" data-q="${x.q}">${ic('notes', 15)} 결론 정리</button>`;
+    // 바로 위 글에 단 답글이면 누구한테 단 건지 뻔하니까 인용을 뺀다
+    const quote = x.replyTo && x.replyTo !== prev && x.replyTo !== root.get(x.id);
+    return `<div class="cm${me ? ' mine' : ''}${sub ? ' sub' : ''}" data-mid="${x.id}">${mm ? avatar(mm, sub ? 26 : 36) : ''}<div class="cb"><div class="who"><b>${esc(mm ? mm.name : x.ai)}</b>${roleName ? `<span>${roleName}</span>` : ''}</div>${bubbleHTML(x, quote)}<div class="ft"><span>${meta.join(' · ')}</span><button data-act="reply" data-id="${x.id}">답글 달기</button></div>${more}</div>${acts}</div>`;
+  };
+  const rows = [], add = (key, html) => rows.push({ key, html });
+  const put = (x, sub, prev) => { add(x.id, cell(x, sub, prev)); if (S.reply && S.reply.id === x.id) rows.push({ key: 'composer', sub }); };
+  const t = S.typing[r.id], tm = t && member(t.ai), tRoot = t && t.q && root.has(t.q) && root.get(t.q) !== t.q ? root.get(t.q) : '';
+  const typing = sub => add('typing', `<div class="cm${sub ? ' sub' : ''}">${avatar(tm, sub ? 26 : 36)}<div class="cb"><div class="who"><b>${esc(tm ? tm.name : '')}</b>${t.label ? `<span>${esc(t.label)}</span>` : ''}</div><div class="line"><span class="typing"><i></i><i></i><i></i></span><button class="stop tip" data-act="stop" data-tip="멈추기" aria-label="멈추기">${ic('stop', 16)}</button></div></div></div>`);
+  let prev = '';
+  for (const m of L) {
+    if (m.role === 'system') { add(m.id, `<div class="divider">${esc(m.text)}</div>`); continue; }
+    if (root.get(m.id) !== m.id) continue;
+    put(m, false, prev); prev = m.id;
+    const ss = subs.get(m.id) || [];
+    const open = S.openTh.has(m.id) || (S.search.on && S.search.q.trim());
+    const must = x => (S.reply && S.reply.id === x.id) || (x.make && /ready|running/.test(x.make.state));
+    const hide = open || ss.length <= SHOW_SUB + 1 ? 0 : ss.slice(0, -SHOW_SUB).filter(x => !must(x)).length;
+    if (hide) add('more' + m.id, `<button class="cmore" data-act="openTh" data-id="${m.id}">이전 답글 ${hide}개 보기</button>`);
+    else if (S.openTh.has(m.id) && ss.length > SHOW_SUB + 1) add('more' + m.id, `<button class="cmore" data-act="openTh" data-id="${m.id}">답글 접기</button>`);
+    let p = m.id;
+    ss.forEach((x, i) => { if (hide && i < ss.length - SHOW_SUB && !must(x)) return; put(x, true, p); p = x.id; });
+    if (tRoot === m.id) typing(true);
   }
-  const t = S.typing[r.id];
-  if (t) {
-    const tm = member(t.ai);
-    html += `<div class="grp">${avatar(tm, 38)}<div class="col"><span class="who"><b>${esc(tm ? tm.name : '')}</b>${t.label ? ' · ' + esc(t.label) : ''}</span><div class="line"><span class="bub typing" data-k="o" data-tail="1"><i></i><i></i><i></i></span><button class="stop tip" data-act="stop" data-tip="멈추기" aria-label="멈추기">${ic('stop', 16)}</button></div></div></div>`;
-  }
-  // 재생하던 영상은 새로 그려도 끊기지 않게 그대로 옮긴다
+  if (t && !tRoot) typing(false);
+
+  // 바뀐 칸만 새로 그린다. 쓰고 있는 답글 칸이나 재생 중인 영상이 끊기지 않게.
   const vids = new Map([...box.querySelectorAll('video')].map(v => [v.getAttribute('src'), { v, on: !v.paused }]));
-  box.innerHTML = html;
-  box.querySelectorAll('video').forEach(n => { const o = vids.get(n.getAttribute('src')); if (o) { n.replaceWith(o.v); if (o.on) o.v.play().catch(() => {}); } });
-  shapeAll(box); mkTick();
+  const old = new Map([...box.children].filter(n => n._key).map(n => [n._key, n])), fresh = [];
+  const nodes = rows.map(o => {
+    if (o.key === 'composer') { const c = composer(); c.classList.toggle('sub', !!o.sub); return c; }
+    const had = old.get(o.key); if (had && had._html === o.html) return had;
+    const d = document.createElement('div'); d.innerHTML = o.html; const n = d.firstElementChild; n._key = o.key; n._html = o.html; fresh.push(n); return n;
+  });
+  const keep = new Set(nodes), c = composer(), f = document.activeElement === ta();
+  for (const n of [...box.children]) if (!keep.has(n)) n.remove();
+  nodes.forEach((n, i) => { if (box.children[i] !== n) box.insertBefore(n, box.children[i] || null); });
+  if (keep.has(c)) { c.classList.add('inline'); if (f && document.activeElement !== ta()) ta().focus({ preventScroll: true }); }
+  for (const n of fresh) n.querySelectorAll('video').forEach(v => { const o = vids.get(v.getAttribute('src')); if (o) { v.replaceWith(o.v); if (o.on) o.v.play().catch(() => {}); } });
+  mkTick();
   const stick = !keepScroll || atBottom;
-  box.querySelectorAll('.att img').forEach(img => img.addEventListener('load', () => { shape(img.closest('.bub')); if (stick) box.scrollTop = box.scrollHeight; }, { once: true }));
+  for (const n of fresh) n.querySelectorAll('.att img').forEach(img => img.addEventListener('load', () => { if (stick && !S.reply && box.scrollHeight - box.scrollTop - box.clientHeight < img.offsetHeight + 80) box.scrollTop = box.scrollHeight; }, { once: true }));
   if (S.search.on && S.search.q) doSearch(false);
-  if (stick) box.scrollTop = box.scrollHeight;
+  if (stick && !S.reply) box.scrollTop = box.scrollHeight;
+}
+const rowOf = id => document.querySelector(`#msgs [data-mid="${id}"]`);
+// 새 답이 화면 밖(위쪽 글의 답글 등)에 달리면 눌러서 갈 수 있게 알려준다
+function jumpHint(m) {
+  const b = $('#jump'), row = rowOf(m.id), box = $('#msgs').getBoundingClientRect(); if (!row) return;
+  const y = row.getBoundingClientRect();
+  if (y.top < box.bottom - 30 && y.bottom > box.top + 30) return;
+  b.dataset.id = m.id; b.textContent = `${(member(m.ai) || {}).name || 'AI'}가 답했어요 ${y.top < box.top ? '↑' : '↓'}`; b.classList.add('show');
 }
 
 async function loadRoom(id) {
   S.cur = id; localStorage.setItem('cur', id || '');
-  S.unread[id] = 0; S.reply = null; updateReply();
+  S.unread[id] = 0; S.reply = null; updateReply(); $('#jump').classList.remove('show');
   S.msgs = id ? await api(`/api/rooms/${id}/messages`) : [];
   renderSide(); renderHeader(); renderMsgs();
+  // 마지막 글이 위쪽 글의 답글이면 그 자리로 간다
+  const lm = S.msgs.filter(x => x.role !== 'system').pop(), row = lm && rowOf(lm.id); if (row && row !== $('#msgs').lastElementChild) row.scrollIntoView({ block: 'end' });
   if ($('#drawer').classList.contains('show')) renderDrawer();
 }
 
@@ -394,7 +413,7 @@ function updateReply() {
   const b = $('#replyBar');
   if (!S.reply) { b.classList.remove('show'); return; }
   b.classList.add('show');
-  b.querySelector('.q').textContent = `${S.reply.name}에게 답장: ${S.reply.text}`;
+  b.querySelector('.q').textContent = `${S.reply.name}에 답글 다는 중`;
 }
 function renderChips() {
   $('#chips').innerHTML = S.files.map((f, i) => `<span class="chip">${f.thumb ? `<img src="${f.thumb}" alt="">` : ic('file', 14)}${esc(f.label)}<button class="ibtn" data-act="rmFile" data-i="${i}" style="width:20px;height:20px">${ic('x', 13)}</button></span>`).join('');
@@ -425,12 +444,12 @@ async function sendMsg() {
   if (!text && !S.files.length) return;
   if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission();
   const files = S.files, reply = S.reply;
-  ta().value = ''; autosize(); updateTo(); S.files = []; renderChips(); S.reply = null; updateReply();
+  ta().value = ''; autosize(); updateTo(); S.files = []; renderChips(); S.reply = null; updateReply(); if (reply) renderMsgs(true);
   try {
     await api(`/api/rooms/${r.id}/send`, { body: { text, replyTo: reply && reply.id, files: files.map(f => f.name) } });
   } catch (e) {
     toast(e.message);
-    if (!ta().value && !S.files.length && S.cur === r.id) { ta().value = text; autosize(); updateTo(); S.files = files; renderChips(); S.reply = reply; updateReply(); }
+    if (!ta().value && !S.files.length && S.cur === r.id) { ta().value = text; autosize(); updateTo(); S.files = files; renderChips(); S.reply = reply; updateReply(); if (reply) renderMsgs(true); }
   }
 }
 
@@ -439,6 +458,7 @@ function clearMarks() { document.querySelectorAll('#msgs mark').forEach(mk => mk
 function doSearch(jump = true) {
   clearMarks();
   const q = S.search.q.trim().toLowerCase();
+  if (q && S.search.on && $('#msgs [data-act="openTh"][data-id]') && [...document.querySelectorAll('#msgs .cmore')].some(b => /보기/.test(b.textContent))) { renderMsgs(true); return showHit(jump); } // 접힌 답글도 찾는다
   S.search.hits = [];
   if (q) {
     document.querySelectorAll('#msgs .c').forEach(c => {
@@ -592,10 +612,10 @@ async function saveMessage(m, anchor) {
 
 // ---------- 동작 ----------
 const actions = {
-  toggleSide() { $('#app').classList.toggle('collapsed'); localStorage.setItem('collapsed', $('#app').classList.contains('collapsed') ? '1' : ''); renderRail(); setTimeout(() => shapeAll(document), 50); },
+  toggleSide() { $('#app').classList.toggle('collapsed'); localStorage.setItem('collapsed', $('#app').classList.contains('collapsed') ? '1' : ''); renderRail(); },
   setView(v) {
     const app = $('#app');
-    if (app.classList.contains('collapsed')) { app.classList.remove('collapsed'); localStorage.setItem('collapsed', ''); setTimeout(() => shapeAll(document), 50); }
+    if (app.classList.contains('collapsed')) { app.classList.remove('collapsed'); localStorage.setItem('collapsed', ''); }
     else if (S.view === v) return actions.toggleSide();
     if (S.view === 'cal' && v !== 'cal' && !leaveEdit()) return;
     const was = S.view; S.view = v; localStorage.setItem('view', v);
@@ -765,9 +785,11 @@ const actions = {
   async stop() { const r = room(); if (r) await api(`/api/rooms/${r.id}/stop`, { body: {} }); },
   reply(el, id) {
     const m = S.msgs.find(x => x.id === id); if (!m) return;
-    S.reply = { id, name: m.role === 'user' ? '내 메시지' : (member(m.ai) || {}).name, text: m.text.replace(/\s+/g, ' ').slice(0, 60) };
-    updateReply(); ta().focus();
+    S.reply = { id, name: m.role === 'user' ? '내 글' : `${(member(m.ai) || {}).name} 글`, text: m.text.replace(/\s+/g, ' ').slice(0, 60) };
+    updateReply(); renderMsgs(true); ta().focus({ preventScroll: true }); composer().scrollIntoView({ block: 'nearest' });
   },
+  openTh(el, id) { S.openTh.has(id) ? S.openTh.delete(id) : S.openTh.add(id); renderMsgs(true); },
+  jump(el, id) { el.classList.remove('show'); const n = rowOf(id); if (n) n.scrollIntoView({ block: 'start' }); },
   save(el, id) { const m = S.msgs.find(x => x.id === id); if (m) saveMessage(m, el); },
   async copy(el, id) { const m = S.msgs.find(x => x.id === id); if (m) { await navigator.clipboard.writeText(m.text); toast('복사했어요'); } },
   async confirmRoles(el, id) {
@@ -806,7 +828,7 @@ const actions = {
   async pvOpen() { if (!PV) return; const w = window.open('about:blank', '_blank'); const u = PV.code != null ? (await api('/api/pv', { body: { code: PV.code } })).url : PV.url; if (w) w.location = u; else window.open(u, '_blank'); },
   pvClose() { closePreview(); },
   rmFile(el) { S.files.splice(+el.dataset.i, 1); renderChips(); },
-  cancelReply() { S.reply = null; updateReply(); },
+  cancelReply() { S.reply = null; updateReply(); renderMsgs(true); ta().focus({ preventScroll: true }); },
 };
 
 document.addEventListener('click', e => {
@@ -845,7 +867,7 @@ function connect() {
   es.onmessage = async ev => {
     const d = JSON.parse(ev.data);
     if (d.type === 'message') {
-      if (d.roomId === S.cur) { S.msgs.push(d.msg); renderMsgs(true); if ($('#drawer').classList.contains('show')) renderDrawer(); if (S.view === 'drawer') renderSide(); }
+      if (d.roomId === S.cur) { S.msgs.push(d.msg); renderMsgs(true); if (d.msg.role === 'user') { const n = rowOf(d.msg.id); if (n) n.scrollIntoView({ block: 'nearest' }); } else if (d.msg.role === 'ai') jumpHint(d.msg); if ($('#drawer').classList.contains('show')) renderDrawer(); if (S.view === 'drawer') renderSide(); }
       else if (d.msg.role === 'ai') { S.unread[d.roomId] = (S.unread[d.roomId] || 0) + 1; renderSide(); }
       if (d.msg.role === 'ai' && !d.msg.status) notify(d.roomId, d.msg);
     } else if (d.type === 'msgupdate') {
@@ -854,7 +876,7 @@ function connect() {
       const had = !!(S.making || {})[S.cur]; S.making = d.making; const cur = d.making[S.cur], st = document.querySelector('.mkcard [data-mkat]');
       if (cur && had && st) { st.dataset.mkat = cur.at; st.closest('.mkcard').querySelector('.mkstep').textContent = cur.step; mkTick(); } else if (had || cur) renderMsgs(true);
     } else if (d.type === 'typing') {
-      if (d.on) S.typing[d.roomId] = { ai: d.ai, label: d.label }; else if (S.typing[d.roomId] && S.typing[d.roomId].ai === d.ai) delete S.typing[d.roomId];
+      if (d.on) S.typing[d.roomId] = { ai: d.ai, label: d.label, q: d.q }; else if (S.typing[d.roomId] && S.typing[d.roomId].ai === d.ai) delete S.typing[d.roomId];
       if (d.roomId === S.cur) renderMsgs(true);
     } else if (d.type === 'busy') { d.on ? S.busy.add(d.roomId) : S.busy.delete(d.roomId); if (d.on && d.roomId === S.cur) renderMsgs(true); if (!d.on) { delete S.typing[d.roomId]; if (d.roomId === S.cur) renderMsgs(true); } }
     else if (d.type === 'status') { S.status = d.status; renderSide(); }
@@ -879,6 +901,7 @@ function connect() {
   $('#input').addEventListener('keydown', e => {
     if (mentionKey(e)) return;
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); sendMsg(); }
+    else if (e.key === 'Escape' && !e.isComposing && S.reply) { e.preventDefault(); actions.cancelReply(); }
   });
   $('#input').addEventListener('paste', e => { const fs = [...(e.clipboardData?.files || [])]; if (fs.length) { e.preventDefault(); addFiles(fs); } });
   $('#fileInput').addEventListener('change', e => { addFiles([...e.target.files]); e.target.value = ''; });
