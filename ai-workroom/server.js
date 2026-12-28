@@ -426,7 +426,8 @@ function pickResponders(room, um, only) {
 }
 
 // 이 AI가 볼 수 있는 톡방 이미지. AI는 매번 새로 시작해서 자기가 만든 이미지도 기억 못 하니, 물을 때마다 다시 알려준다.
-// attach = 바로 붙여 보낼 것(지금·답장 대상 + 이미지 얘기 중이면 최근 것까지 최대 10장), all = 목록으로만 알려줄 것(최근 30장)
+// attach = 바로 붙여 보낼 것(지금·답장 대상 + 이미지 얘기 중이면 AI가 만든 최근 3장과 내가 올린 최근 2장), all = 목록으로만 알려줄 것(최근 20장)
+// 이미지는 한 장에 1,500토큰쯤 들어서 이미지 얘기가 아닐 때는 붙이지도, 목록을 적지도 않는다.
 const IMG_TALK = /이미지|그림|사진|로고|마스코트|캐릭터|썸네일|시안|레퍼런스|워터마크|디자인|그려|원본/;
 function roomImages(room, m, um, waiting = new Set()) {
   const dir = filesDir(room.id);
@@ -440,8 +441,9 @@ function roomImages(room, m, um, waiting = new Set()) {
   for (const x of [...seen, ...(rp ? [rp] : []), um]) pics(x).forEach((f, i, a) => { all.delete(f); all.set(f, { x, i, n: a.length }); });
   const talk = IMG_TALK.test(um.text) || direct.length || seen.slice(-6).some(x => pics(x).length);
   const recent = talk ? [...all].filter(([, v]) => um.ts - v.x.ts < 12 * 3600e3).map(([f]) => f).filter(f => !direct.includes(f)) : [];
-  const room10 = Math.max(0, 10 - direct.length);
-  return { dir, direct, attach: [...(room10 ? recent.slice(-room10) : []), ...direct], all: [...all].slice(-30) };
+  const by = ai => recent.filter(f => (all.get(f).x.role === 'ai') === ai);
+  const extra = new Set([...by(true).slice(-3), ...by(false).slice(-2)]);
+  return { dir, direct, talk: !!talk, count: all.size, attach: [...recent.filter(f => extra.has(f)), ...direct], all: [...all].slice(-20) };
 }
 
 function buildPrompt(room, m, um, waiting = new Set()) {
@@ -466,9 +468,10 @@ function buildPrompt(room, m, um, waiting = new Set()) {
   let p = '[프로젝트 보드]\n' + boardForPrompt(room.id) + '\n';
   const list = msgs(room.id).filter(x => x.role !== 'system' && !x.status && !waiting.has(x.id)); // 아직 차례가 안 온 채팅은 뺀다
   {
+    // 최근 6개보다 오래된 채팅은 400자까지만 보낸다(토큰 절약).
     // 협업 모드: 오늘 대화 전부(최대 12,000자). 끄면: 나와 이 AI 둘만의 대화(최대 6,000자), 다른 AI 답은 뺀다.
     const t = day(), cap = room.collab ? 12000 : 6000;
-    let tx = list.filter(x => day(new Date(x.ts)) === t && x.id !== um.id && (room.collab || x.role === 'user' || (x.ai === m.id && !x.conclusion))).map(x => `${hhmm(x.ts)} ${nameOf(x)}: ${x.text}${(x.files || []).some(isImg) ? ` (이미지: ${x.files.filter(isImg).join(', ')})` : ''}`).join('\n');
+    let tx = list.filter(x => day(new Date(x.ts)) === t && x.id !== um.id && (room.collab || x.role === 'user' || (x.ai === m.id && !x.conclusion))).map((x, i, a) => `${hhmm(x.ts)} ${nameOf(x)}: ${i < a.length - 6 && x.text.length > 400 ? x.text.slice(0, 400) + ' …(뒷부분 생략)' : x.text}${(x.files || []).some(isImg) ? ` (이미지: ${x.files.filter(isImg).join(', ')})` : ''}`).join('\n');
     if (tx.length > cap) tx = '(앞부분 생략)\n' + tx.slice(-cap);
     if (tx) p += (room.collab ? '\n[오늘 대화]\n' : '\n[오늘 나와 너의 대화] (다른 멤버의 답은 보이지 않아)\n') + tx + '\n';
   }
@@ -491,11 +494,12 @@ function buildPrompt(room, m, um, waiting = new Set()) {
     }
   }
   const im = roomImages(room, m, um, waiting);
-  if (im.all.length) {
+  if (im.count && !im.talk) p += `\n[이 방의 이미지] ${im.count}장이 ${im.dir} 에 있어. 지금 메시지가 이미지 얘기일 때만 열어 봐.\n`;
+  else if (im.all.length) {
     p += `\n[이 방의 이미지] 오래된 것부터. 폴더: ${im.dir}\n`;
     for (const [f, v] of im.all) {
       const no = m.kind === 'codex' ? im.attach.indexOf(f) + 1 : 0;
-      p += `- ${f}: ${day(new Date(v.x.ts))} ${hhmm(v.x.ts)} ${nameOf(v.x)}${v.n > 1 ? `, 그 채팅의 ${v.i + 1}번째` : ''}${no ? `, 첨부 ${no}번` : ''}${im.direct.includes(f) ? (v.x === um ? ' ← 지금 올린 것' : ' ← 답장 대상') : ''} "${v.x.text.replace(/\s+/g, ' ').slice(0, 60)}"\n`;
+      p += `- ${f}: ${day(new Date(v.x.ts))} ${hhmm(v.x.ts)} ${nameOf(v.x)}${v.n > 1 ? `, 그 채팅의 ${v.i + 1}번째` : ''}${no ? `, 첨부 ${no}번` : ''}${im.direct.includes(f) ? (v.x === um ? ' ← 지금 올린 것' : ' ← 답장 대상') : ''} "${v.x.text.replace(/\s+/g, ' ').slice(0, 40)}"\n`;
     }
     p += '이전 이미지를 고치거나 합치거나 참고하라는 말이면 대화를 보고 어느 이미지인지 찾아서 그 원본을 기준으로 해. 첨부되지 않은 이미지는 위 폴더에서 파일을 열어서 봐. 원본이 안 보인다거나 다시 올려 달라고 하기 전에 먼저 여기서 찾아.\n';
   }
