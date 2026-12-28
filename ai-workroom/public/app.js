@@ -164,6 +164,25 @@ function updateTo() {
 }
 
 // ---------- 글 꾸미기 ----------
+// 제목(###)·인용(>)·구분선·표는 기호 대신 보기 좋은 모양으로 바꾼다. s는 이미 esc를 거친 글.
+function blocks(s) {
+  const L = s.split('\n'), out = [];
+  const cells = l => l.trim().replace(/^\||\|$/g, '').split('|').map(x => x.trim());
+  for (let i = 0; i < L.length; i++) {
+    const l = L[i]; let m;
+    if (/^\s*\|.*\|\s*$/.test(l) && /^\s*\|[\s:|-]*-[\s:|-]*\|\s*$/.test(L[i + 1] || '')) {
+      const rows = []; let j = i + 2;
+      while (j < L.length && /^\s*\|.*\|\s*$/.test(L[j])) rows.push(cells(L[j++]));
+      out.push({ b: 1, h: `<div class="mdt"><table><tr>${cells(l).map(x => `<th>${x}</th>`).join('')}</tr>${rows.map(r => `<tr>${r.map(x => `<td>${x}</td>`).join('')}</tr>`).join('')}</table></div>` });
+      i = j - 1;
+    } else if ((m = l.match(/^\s*#{1,6}\s+(.+)$/))) out.push({ h: `<b>${m[1].replace(/<\/?b>/g, '')}</b>` });
+    else if ((m = l.match(/^\s*&gt;\s?(.*)$/))) out.push({ h: m[1] });
+    else if (/^\s*(-{3,}|\*{3,})\s*$/.test(l)) out.push({ h: '' });
+    else out.push({ h: l });
+  }
+  // 표는 칸이 따로라서 앞뒤 줄바꿈을 하나씩 뺀다
+  return out.map((o, i) => (i && !o.b && !out[i - 1].b ? '\n' : '') + o.h).join('').replace(/\n{3,}/g, '\n\n');
+}
 function fmt(text) {
   const parts = String(text).split(/```/);
   return parts.map((p, i) => {
@@ -172,7 +191,7 @@ function fmt(text) {
     s = mentionHL(s);
     s = s.replace(/`([^`\n]+)`/g, '<code>$1</code>').replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>');
     s = s.replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s<)]+)\)|(https?:\/\/[^\s<]+[^\s<.,)])/g, (_, t, u, raw) => `<a href="${u || raw}" target="_blank" rel="noopener">${t || raw}</a>`);
-    return s;
+    return blocks(s);
   }).join('');
 }
 const hhmm = ts => { const d = new Date(ts); const h = d.getHours(); return `${h < 12 ? '오전' : '오후'} ${h % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}`; };
